@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-1.5.apk",
-  "notes": "Push-рассылки от администрации: сообщения приходят на все устройства с приложением. В админке появились «Рассылка сообщений» и настройка Firebase."
+  "versionCode": 7,
+  "versionName": "1.6",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-1.6.apk",
+  "notes": "Рассылка сообщений теперь работает через Supabase: без Firebase и Google-ключей. Сообщения приходят как уведомления, пока приложение запущено."
 }
