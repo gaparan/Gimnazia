@@ -1,6 +1,6 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1",
+  "versionCode": 3,
+  "versionName": "1.2",
   "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug.apk",
-  "notes": "Новый дизайн экрана в стиле виджета и встроенная проверка обновлений."
+  "notes": "В левом верхнем углу появилась шестерёнка: текущая версия приложения и ручная проверка обновлений."
 }
