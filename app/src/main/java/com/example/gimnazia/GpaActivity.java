@@ -109,21 +109,24 @@ public class GpaActivity extends Activity {
         buildSelectors();
 
         LinearLayout board = findViewById(R.id.gpa_board);
-        board.setBackground(ThemeManager.boardBg(this));
+        board.setBackground(null);
+        board.setPadding(dp(4), dp(12), dp(4), dp(4));
 
         tvScope = findViewById(R.id.tv_gpa_scope);
         tvScope.setTextColor(ThemeManager.textSecondary(this));
+        tvScope.setGravity(Gravity.END);
 
         tvAverage = findViewById(R.id.tv_gpa_average);
         tvAverage.setTextColor(ThemeManager.textPrimary(this));
-        tvAverage.setTypeface(Typeface.MONOSPACE);
+        tvAverage.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
 
         TextView tvOutOf = findViewById(R.id.tv_gpa_out_of);
         tvOutOf.setTextColor(ThemeManager.textMuted(this));
-        tvOutOf.setTypeface(Typeface.MONOSPACE);
+        tvOutOf.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
 
         tvCount = findViewById(R.id.tv_gpa_count);
         tvCount.setTextColor(ThemeManager.textSecondary(this));
+        tvCount.setGravity(Gravity.END);
 
         FrameLayout meterHolder = findViewById(R.id.gpa_meter_holder);
         meterView = new GradeMeterView(this);
@@ -248,30 +251,41 @@ public class GpaActivity extends Activity {
     }
 
     private void buildKeypad(LinearLayout keypad) {
-        int[] order = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1};
-        for (int row = 0; row < 3; row++) {
+        int[][] rows = {
+                {7, 8, 9, -1},
+                {4, 5, 6, 10},
+                {1, 2, 3, 0}
+        };
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int keySize = Math.min(dp(78), (screenWidth - dp(32)) / 4 - dp(8));
+        if (keySize < dp(54)) {
+            keySize = dp(54);
+        }
+        Typeface keyTypeface = Typeface.create("sans-serif", Typeface.NORMAL);
+        for (int row = 0; row < rows.length; row++) {
             LinearLayout rowView = new LinearLayout(this);
             rowView.setOrientation(LinearLayout.HORIZONTAL);
+            rowView.setGravity(Gravity.CENTER_HORIZONTAL);
             LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
+                    LinearLayout.LayoutParams.MATCH_PARENT, keySize);
             if (row > 0) {
-                rowLp.topMargin = dp(8);
+                rowLp.topMargin = dp(12);
             }
             for (int col = 0; col < 4; col++) {
-                final int value = order[row * 4 + col];
+                final int value = rows[row][col];
                 boolean isClear = value < 0;
+                boolean isAccent = isClear || value == 10 || value == 0;
                 TextView key = new TextView(this);
                 key.setText(isClear ? "C" : String.valueOf(value));
-                key.setTextSize(22);
-                key.setTypeface(Typeface.MONOSPACE);
+                key.setTextSize(28);
+                key.setTypeface(keyTypeface);
                 key.setGravity(Gravity.CENTER);
                 key.setIncludeFontPadding(false);
                 key.setClickable(true);
                 key.setFocusable(true);
-                key.setBackground(isClear ? clearKeyBackground() : keyBackground());
-                key.setTextColor(isClear
-                        ? ThemeManager.accent(this)
+                key.setBackground(circleKeyBackground(isAccent));
+                key.setTextColor(isAccent
+                        ? ThemeManager.onAccent(this)
                         : ThemeManager.textPrimary(this));
                 key.setContentDescription(isClear
                         ? "Сбросить оценки по выбранному предмету и четверти"
@@ -298,12 +312,13 @@ public class GpaActivity extends Activity {
                         }
                     });
                 }
+                FrameLayout cell = new FrameLayout(this);
+                FrameLayout.LayoutParams keyLp = new FrameLayout.LayoutParams(keySize, keySize);
+                keyLp.gravity = Gravity.CENTER;
+                cell.addView(key, keyLp);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        0, dp(60), 1f);
-                if (col < 3) {
-                    lp.rightMargin = dp(8);
-                }
-                rowView.addView(key, lp);
+                        0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+                rowView.addView(cell, lp);
             }
             keypad.addView(rowView, rowLp);
         }
@@ -368,20 +383,21 @@ public class GpaActivity extends Activity {
         }
     }
 
-    private Drawable keyBackground() {
-        GradientDrawable content = ThemeManager.roundedStroke(this,
-                ThemeManager.surface(this), 14f, ThemeManager.hairline(this), 1f);
-        Drawable mask = ThemeManager.rounded(this, 0xFFFFFFFF, 14f);
-        int ripple = ThemeManager.withAlpha(ThemeManager.textPrimary(this), 0x26);
-        return new RippleDrawable(ColorStateList.valueOf(ripple), content, mask);
-    }
-
-    private Drawable clearKeyBackground() {
-        GradientDrawable content = ThemeManager.roundedStroke(this,
-                0x00000000, 14f, ThemeManager.hairlineStrong(this), 1f);
-        Drawable mask = ThemeManager.rounded(this, 0xFFFFFFFF, 14f);
-        int ripple = ThemeManager.withAlpha(ThemeManager.accent(this), 0x33);
-        return new RippleDrawable(ColorStateList.valueOf(ripple), content, mask);
+    private Drawable circleKeyBackground(boolean accent) {
+        int fill = accent
+                ? ThemeManager.accent(this)
+                : ThemeManager.blend(ThemeManager.raised(this),
+                        ThemeManager.textPrimary(this), 0.08f);
+        int rippleColor = accent
+                ? ThemeManager.withAlpha(ThemeManager.onAccent(this), 0x33)
+                : ThemeManager.withAlpha(ThemeManager.textPrimary(this), 0x2E);
+        GradientDrawable content = new GradientDrawable();
+        content.setShape(GradientDrawable.OVAL);
+        content.setColor(fill);
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.OVAL);
+        mask.setColor(0xFFFFFFFF);
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask);
     }
 
     private Drawable chipBackground() {

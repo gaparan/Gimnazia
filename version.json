@@ -1,6 +1,6 @@
 {
-  "versionCode": 12,
-  "versionName": "2.1",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-2.1.apk",
-  "notes": "Обновлённый интерфейс: крупнее типографика и элементы управления, спокойнее цветовые акценты, аккуратные отступы и карточки."
+  "versionCode": 13,
+  "versionName": "2.2",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-2.2.apk",
+  "notes": "ГДЗ теперь в тёмной теме, а средний балл оформлен как калькулятор на iPhone: крупное табло и круглые кнопки."
 }

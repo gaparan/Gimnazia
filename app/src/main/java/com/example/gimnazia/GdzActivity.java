@@ -3,6 +3,7 @@ package com.example.gimnazia;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
@@ -142,6 +143,19 @@ public class GdzActivity extends Activity {
             + "setInterval(clean,1000);}"
             + "}catch(e){}})();";
 
+    private static final String DARK_CSS_JS = "(function(){try{"
+            + "if(window.__gdzDark)return;window.__gdzDark=1;"
+            + "var css='html{background:#fff!important;"
+            + "filter:invert(0.93) hue-rotate(180deg)!important;}"
+            + "html img,html video,html canvas,html picture,html iframe{"
+            + "filter:invert(1) hue-rotate(180deg)!important;}"
+            + "html ::selection{background:#FF6A35!important;color:#11100E!important;}';"
+            + "var st=document.getElementById('gdz-dark-css');"
+            + "if(!st){st=document.createElement('style');st.id='gdz-dark-css';"
+            + "st.type='text/css';st.appendChild(document.createTextNode(css));"
+            + "(document.head||document.documentElement).appendChild(st);}"
+            + "}catch(e){}})();";
+
     private WebView webView;
     private ProgressBar progressBar;
 
@@ -211,6 +225,11 @@ public class GdzActivity extends Activity {
         settings.setLoadsImagesAutomatically(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            settings.setAlgorithmicDarkeningAllowed(false);
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            settings.setForceDark(WebSettings.FORCE_DARK_OFF);
+        }
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
@@ -251,13 +270,13 @@ public class GdzActivity extends Activity {
             @Override
             public void onPageCommitVisible(WebView view, String url) {
                 super.onPageCommitVisible(view, url);
-                view.evaluateJavascript(AD_HIDE_JS, null);
+                view.evaluateJavascript(AD_HIDE_JS + DARK_CSS_JS, null);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                view.evaluateJavascript(AD_HIDE_JS, null);
+                view.evaluateJavascript(AD_HIDE_JS + DARK_CSS_JS, null);
             }
         });
 
