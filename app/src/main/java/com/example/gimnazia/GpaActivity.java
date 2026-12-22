@@ -27,11 +27,40 @@ import java.util.Locale;
 public class GpaActivity extends Activity {
 
     private static final String PREFS = "gimnazia_gpa";
-    private static final String KEY_GRADES = "grades";
+    private static final String KEY_LEGACY = "grades";
+    private static final String KEY_GRADES_PREFIX = "grades_v2_";
+    private static final String KEY_SEL_SUBJECT = "sel_subject";
+    private static final String KEY_SEL_QUARTER = "sel_quarter";
+    private static final String KEY_MIGRATED = "migrated_v2";
+
+    private static final String[] SUBJECTS = {
+            "Математика",
+            "Русский язык",
+            "Русская литература",
+            "Белорусская литература",
+            "Ин. язык",
+            "История",
+            "Обществоведение",
+            "Биология",
+            "Химия",
+            "Физика",
+            "Астрономия",
+            "География",
+            "Информатика",
+            "Физкультура"
+    };
+
+    private static final String[] PERIODS = {
+            "1 четв.", "2 четв.", "3 четв.", "4 четв."
+    };
 
     private final List<Integer> grades = new ArrayList<>();
+    private final List<TextView> subjectChips = new ArrayList<>();
+    private final List<TextView> periodChips = new ArrayList<>();
 
     private SharedPreferences prefs;
+    private String selectedSubject = SUBJECTS[0];
+    private int selectedQuarter = 0;
     private TextView tvAverage;
     private TextView tvCount;
     private TextView tvRecent;
@@ -47,6 +76,13 @@ public class GpaActivity extends Activity {
         applyInsets();
 
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String savedSubject = prefs.getString(KEY_SEL_SUBJECT, SUBJECTS[0]);
+        if (indexOfSubject(savedSubject) >= 0) {
+            selectedSubject = savedSubject;
+        }
+        selectedQuarter = Math.max(0, Math.min(PERIODS.length - 1,
+                prefs.getInt(KEY_SEL_QUARTER, 0)));
+        migrateLegacy();
         loadGrades();
 
         View root = findViewById(R.id.gpa_root);
@@ -64,8 +100,12 @@ public class GpaActivity extends Activity {
         TextView tvTitle = findViewById(R.id.tv_gpa_title);
         tvTitle.setTextColor(ThemeManager.textPrimary(this));
 
-        TextView tvCaption = findViewById(R.id.tv_gpa_caption);
-        tvCaption.setTextColor(ThemeManager.textMuted(this));
+        TextView tvSubjectLabel = findViewById(R.id.tv_gpa_subject_label);
+        tvSubjectLabel.setTextColor(ThemeManager.textMuted(this));
+        TextView tvPeriodLabel = findViewById(R.id.tv_gpa_period_label);
+        tvPeriodLabel.setTextColor(ThemeManager.textMuted(this));
+
+        buildSelectors();
 
         LinearLayout board = findViewById(R.id.gpa_board);
         board.setBackground(ThemeManager.boardBg(this));
@@ -132,6 +172,77 @@ public class GpaActivity extends Activity {
         });
     }
 
+    private void buildSelectors() {
+        LinearLayout subjectRow = findViewById(R.id.gpa_subject_row);
+        subjectChips.clear();
+        for (int i = 0; i < SUBJECTS.length; i++) {
+            final String subject = SUBJECTS[i];
+            TextView chip = makeChip(subject, 12);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (!selectedSubject.equals(subject)) {
+                        selectedSubject = subject;
+                        prefs.edit().putString(KEY_SEL_SUBJECT, subject).apply();
+                        loadGrades();
+                        render();
+                    }
+                }
+            });
+            subjectChips.add(chip);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(36));
+            if (i < SUBJECTS.length - 1) {
+                lp.rightMargin = dp(8);
+            }
+            subjectRow.addView(chip, lp);
+        }
+
+        LinearLayout periodRow = findViewById(R.id.gpa_period_row);
+        periodChips.clear();
+        for (int i = 0; i < PERIODS.length; i++) {
+            final int index = i;
+            TextView chip = makeChip(PERIODS[i], 4);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (selectedQuarter != index) {
+                        selectedQuarter = index;
+                        prefs.edit().putInt(KEY_SEL_QUARTER, index).apply();
+                        loadGrades();
+                        render();
+                    }
+                }
+            });
+            periodChips.add(chip);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(36), 1f);
+            if (i < PERIODS.length - 1) {
+                lp.rightMargin = dp(8);
+            }
+            periodRow.addView(chip, lp);
+        }
+    }
+
+    private TextView makeChip(String text, int sidePaddingDp) {
+        TextView chip = new TextView(this);
+        chip.setText(text);
+        chip.setTextSize(13);
+        chip.setGravity(Gravity.CENTER);
+        chip.setIncludeFontPadding(false);
+        chip.setSingleLine(true);
+        chip.setClickable(true);
+        chip.setFocusable(true);
+        chip.setPadding(dp(sidePaddingDp), 0, dp(sidePaddingDp), 0);
+        return chip;
+    }
+
+    private void styleChip(TextView chip, boolean selected) {
+        chip.setBackground(ThemeManager.chipBg(this, selected));
+        chip.setTextColor(selected
+                ? ThemeManager.onAccent(this)
+                : ThemeManager.textSecondary(this));
+    }
+
     private void buildKeypad(LinearLayout keypad) {
         int[] order = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1};
         for (int row = 0; row < 3; row++) {
@@ -159,7 +270,7 @@ public class GpaActivity extends Activity {
                         ? ThemeManager.accent(this)
                         : ThemeManager.textPrimary(this));
                 key.setContentDescription(isClear
-                        ? "Сбросить все оценки"
+                        ? "Сбросить оценки по выбранному предмету и четверти"
                         : "Оценка " + value);
                 if (isClear) {
                     btnClear = key;
@@ -278,6 +389,13 @@ public class GpaActivity extends Activity {
     }
 
     private void render() {
+        for (int i = 0; i < subjectChips.size(); i++) {
+            styleChip(subjectChips.get(i), SUBJECTS[i].equals(selectedSubject));
+        }
+        for (int i = 0; i < periodChips.size(); i++) {
+            styleChip(periodChips.get(i), i == selectedQuarter);
+        }
+
         int count = grades.size();
         boolean has = count > 0;
         double sum = 0;
@@ -312,9 +430,38 @@ public class GpaActivity extends Activity {
         return many;
     }
 
+    private int indexOfSubject(String subject) {
+        for (int i = 0; i < SUBJECTS.length; i++) {
+            if (SUBJECTS[i].equals(subject)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private String gradesKey() {
+        return KEY_GRADES_PREFIX + selectedQuarter + "_" + selectedSubject;
+    }
+
+    private void migrateLegacy() {
+        if (prefs.getBoolean(KEY_MIGRATED, false)) {
+            return;
+        }
+        String legacy = prefs.getString(KEY_LEGACY, "");
+        if (!legacy.isEmpty() && prefs.getString(gradesKey(), "").isEmpty()) {
+            prefs.edit()
+                    .putString(gradesKey(), legacy)
+                    .putString(KEY_LEGACY, "")
+                    .putBoolean(KEY_MIGRATED, true)
+                    .apply();
+        } else {
+            prefs.edit().putBoolean(KEY_MIGRATED, true).apply();
+        }
+    }
+
     private void loadGrades() {
         grades.clear();
-        String raw = prefs.getString(KEY_GRADES, "");
+        String raw = prefs.getString(gradesKey(), "");
         if (raw.isEmpty()) {
             return;
         }
@@ -337,7 +484,7 @@ public class GpaActivity extends Activity {
             }
             sb.append(grades.get(i));
         }
-        prefs.edit().putString(KEY_GRADES, sb.toString()).apply();
+        prefs.edit().putString(gradesKey(), sb.toString()).apply();
     }
 
     private int dp(int value) {

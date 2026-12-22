@@ -1,6 +1,6 @@
 {
-  "versionCode": 10,
-  "versionName": "1.9",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-1.9.apk",
-  "notes": "Обновлён экран «Средний балл»: удобная клавиатура 0–10 с кнопкой C, оценки можно убирать нажатием, новая шкала."
+  "versionCode": 11,
+  "versionName": "2.0",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-2.0.apk",
+  "notes": "Средний балл теперь ведётся отдельно по предметам и четвертям."
 }
