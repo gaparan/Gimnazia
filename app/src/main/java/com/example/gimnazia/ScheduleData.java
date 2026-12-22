@@ -216,9 +216,9 @@ public class ScheduleData {
     loaded = true;
   }
 
-  private static synchronized void persist(Context context) {
+  private static synchronized JSONObject buildJson() {
+    JSONObject root = new JSONObject();
     try {
-      JSONObject root = new JSONObject();
       for (String cls : CLASSES) {
         Map<String, List<Lesson>> dayMap = DATA.get(cls);
         JSONObject clsObj = new JSONObject();
@@ -237,11 +237,60 @@ public class ScheduleData {
         }
         root.put(cls, clsObj);
       }
+    } catch (Exception ignored) {
+    }
+    return root;
+  }
+
+  private static synchronized void persist(Context context) {
+    try {
       context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-          .putString(KEY, root.toString()).apply();
+          .putString(KEY, buildJson().toString()).apply();
     } catch (Exception ignored) {
     }
   }
+
+  public static synchronized JSONObject toJson(Context context) {
+    ensureLoaded(context);
+    return buildJson();
+  }
+
+  public static synchronized void importJson(Context context, JSONObject source) {
+    Map<String, Map<String, List<Lesson>>> defaults = buildDefaults();
+    Map<String, Map<String, List<Lesson>>> parsed = new LinkedHashMap<>();
+    JSONObject root = source == null ? new JSONObject() : source;
+    for (String cls : CLASSES) {
+      Map<String, List<Lesson>> defaultDays = defaults.get(cls);
+      Map<String, List<Lesson>> dayMap = new LinkedHashMap<>();
+      JSONObject clsObj = root.optJSONObject(cls);
+      for (String day : DAYS) {
+        JSONArray arr = clsObj == null ? null : clsObj.optJSONArray(day);
+        if (arr == null) {
+          dayMap.put(day, new ArrayList<>(defaultDays.get(day)));
+          continue;
+        }
+        List<Lesson> list = new ArrayList<>();
+        for (int i = 0; i < arr.length() && i < 7; i++) {
+          JSONObject o = arr.optJSONObject(i);
+          if (o == null) {
+            continue;
+          }
+          String subject = o.optString("s", "");
+          if (subject.isEmpty()) {
+            continue;
+          }
+          list.add(new Lesson(subject, o.optString("r", "—")));
+        }
+        dayMap.put(day, list);
+      }
+      parsed.put(cls, dayMap);
+    }
+    DATA.clear();
+    DATA.putAll(parsed);
+    loaded = true;
+    persist(context);
+  }
+
 
   public static synchronized List<Lesson> getLessons(Context context, String cls, String day) {
     ensureLoaded(context);

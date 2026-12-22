@@ -16,7 +16,8 @@ import java.nio.charset.StandardCharsets;
 
 public final class Updater {
 
-    public static final String MANIFEST_URL = "";
+    public static final String MANIFEST_URL =
+            "https://raw.githubusercontent.com/gaparan/Gimnazia/main/version.json";
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -39,6 +40,10 @@ public final class Updater {
 
     public interface CheckCallback {
         void onUpdateAvailable(UpdateInfo info);
+
+        void onUpToDate(String versionName);
+
+        void onError();
     }
 
     public interface DownloadCallback {
@@ -65,16 +70,25 @@ public final class Updater {
                             obj.optString("versionName", ""),
                             obj.optString("apkUrl", ""),
                             obj.optString("notes", ""));
-                    if (info.versionCode > currentVersionCode
-                            && info.apkUrl.startsWith("https://")) {
-                        MAIN.post(new Runnable() {
-                            @Override
-                            public void run() {
+                    final boolean available = info.versionCode > currentVersionCode
+                            && info.apkUrl.startsWith("https://");
+                    MAIN.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (available) {
                                 callback.onUpdateAvailable(info);
+                            } else {
+                                callback.onUpToDate(info.versionName);
                             }
-                        });
-                    }
+                        }
+                    });
                 } catch (Exception ignored) {
+                    MAIN.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            callback.onError();
+                        }
+                    });
                 }
             }
         }, "update-check").start();
@@ -129,7 +143,7 @@ public final class Updater {
                         }
                     }
                     out.flush();
-                    ok = dest.length() > 0;
+                    ok = dest.length() > 0 && (total <= 0 || done == total);
                 } catch (Exception ignored) {
                     ok = false;
                 } finally {

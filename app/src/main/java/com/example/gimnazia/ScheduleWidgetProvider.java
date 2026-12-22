@@ -7,16 +7,34 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
 
+import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
+import java.util.Locale;
 
 public class ScheduleWidgetProvider extends AppWidgetProvider {
 
     public static final String ACTION_TICK = "com.example.gimnazia.ACTION_TICK";
+    public static final String ACTION_PREV = "com.example.gimnazia.ACTION_WIDGET_PREV";
+    public static final String ACTION_NEXT = "com.example.gimnazia.ACTION_WIDGET_NEXT";
+    public static final String ACTION_TODAY = "com.example.gimnazia.ACTION_WIDGET_TODAY";
+
+    private static final String PREFS = "gimnazia_widget";
     private static final int REQ_TICK = 1001;
-    private static final int REQ_OPEN = 1002;
+    private static final int REQ_NAV_BASE = 2000;
+    private static final int REQ_OPEN_BASE = 4000;
+
+    private static String cachedCardKey;
+    private static Bitmap cachedCard;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -25,13 +43,40 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
     }
 
     @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager appWidgetManager,
+                                          int appWidgetId, Bundle newOptions) {
+        updateWidget(context, appWidgetManager, appWidgetId, newOptions);
+        scheduleNext(context);
+    }
+
+    @Override
     public void onReceive(Context context, Intent intent) {
-        super.onReceive(context, intent);
         String action = intent.getAction();
+        if (ACTION_PREV.equals(action) || ACTION_NEXT.equals(action)
+                || ACTION_TODAY.equals(action)) {
+            int widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,
+                    AppWidgetManager.INVALID_APPWIDGET_ID);
+            if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                int offset = getDayOffset(context, widgetId);
+                if (ACTION_TODAY.equals(action)) {
+                    offset = 0;
+                } else {
+                    offset = shiftToSchoolDay(offset, ACTION_NEXT.equals(action) ? 1 : -1);
+                }
+                setDayOffset(context, widgetId, offset);
+                AppWidgetManager manager = AppWidgetManager.getInstance(context);
+                updateWidget(context, manager, widgetId,
+                        manager.getAppWidgetOptions(widgetId));
+                scheduleNext(context);
+            }
+            return;
+        }
+        super.onReceive(context, intent);
         if (ACTION_TICK.equals(action)
                 || Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
-                || Intent.ACTION_BOOT_COMPLETED.equals(action)) {
+                || Intent.ACTION_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_DATE_CHANGED.equals(action)) {
             updateAll(context);
             scheduleNext(context);
         }
@@ -48,6 +93,18 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         if (am != null) am.cancel(tickIntent(context));
     }
 
+    @Override
+    public void onDeleted(Context context, int[] appWidgetIds) {
+        super.onDeleted(context, appWidgetIds);
+        if (appWidgetIds == null) return;
+        SharedPreferences.Editor editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit();
+        for (int id : appWidgetIds) {
+            editor.remove("day_" + id);
+        }
+        editor.apply();
+    }
+
     private static PendingIntent tickIntent(Context context) {
         Intent i = new Intent(context, ScheduleWidgetProvider.class).setAction(ACTION_TICK);
         return PendingIntent.getBroadcast(
@@ -60,8 +117,42 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         PendingIntent pi = tickIntent(context);
-        long next = System.currentTimeMillis() + 60_000L;
-        am.setAndAllowWhileIdle(AlarmManager.RTC, next, pi);
+        long now = System.currentTimeMillis();
+        long delay = 60_000L - (now % 60_000L) + 250L;
+        am.setAndAllowWhileIdle(AlarmManager.RTC, now + delay, pi);
+    }
+
+    private static int getDayOffset(Context context, int widgetId) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getInt("day_" + widgetId, 0);
+    }
+
+    private static void setDayOffset(Context context, int widgetId, int offset) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putInt("day_" + widgetId, offset).apply();
+    }
+
+    private static int shiftToSchoolDay(int offset, int direction) {
+        Calendar base = ScheduleData.now();
+        int next = offset + direction;
+        for (int guard = 0; guard < 5; guard++) {
+            Calendar probe = (Calendar) base.clone();
+            probe.add(Calendar.DAY_OF_MONTH, next);
+            if (ScheduleData.dayKeyFor(probe) != null) break;
+            next += direction;
+        }
+        return Math.max(-365, Math.min(365, next));
+    }
+
+    private static PendingIntent navIntent(Context context, int widgetId, String action, int slot) {
+        Intent i = new Intent(context, ScheduleWidgetProvider.class)
+                .setAction(action)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+        int requestCode = REQ_NAV_BASE + (widgetId * 4) + slot;
+        return PendingIntent.getBroadcast(
+                context, requestCode, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
     }
 
     public static void updateAll(Context context) {
@@ -70,43 +161,270 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         int[] ids = manager.getAppWidgetIds(component);
         if (ids == null || ids.length == 0) return;
 
-        String[] header = ScheduleData.timeHeader();
-        List<ScheduleData.ClassState> states = ScheduleData.getStates(context);
+        for (int widgetId : ids) {
+            updateWidget(context, manager, widgetId, manager.getAppWidgetOptions(widgetId));
+        }
+    }
 
+    private static void updateWidget(Context context, AppWidgetManager manager, int widgetId,
+                                     Bundle options) {
+        int widthDp = optionDp(options, AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
+        int heightDp = optionDp(options, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 140);
+        boolean compact = heightDp < 150;
+        boolean showClock = widthDp >= 236;
+        boolean tiny = widthDp < 205;
+
+        Calendar now = ScheduleData.now();
+        int offset = getDayOffset(context, widgetId);
+        Calendar viewCal = (Calendar) now.clone();
+        viewCal.add(Calendar.DAY_OF_MONTH, offset);
+
+        List<ScheduleData.ClassState> states = buildStates(context, viewCal, offset);
+        String countdown = buildCountdown(now, offset);
+        String dateLabel = buildDateLabel(viewCal, offset);
+
+        RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.widget_schedule);
+        rv.setImageViewBitmap(R.id.widget_card,
+                getCardBitmap(context, widthDp, heightDp));
+
+        rv.setTextViewText(R.id.tv_time, ScheduleData.timeHeader()[0]);
+        rv.setTextViewText(R.id.tv_date, dateLabel);
+        rv.setTextViewText(R.id.tv_countdown, countdown);
+        rv.setViewVisibility(R.id.tv_time, showClock ? View.VISIBLE : View.GONE);
+        boolean showCountdown = !tiny && countdown != null && !countdown.isEmpty();
+        rv.setViewVisibility(R.id.tv_countdown, showCountdown ? View.VISIBLE : View.GONE);
+
+        int primary = ThemeManager.textPrimary(context);
+        int secondary = ThemeManager.textSecondary(context);
+        int muted = ThemeManager.textMuted(context);
+        int accent = ThemeManager.accent(context);
+
+        rv.setTextColor(R.id.tv_time, primary);
+        rv.setTextColor(R.id.tv_date, secondary);
+        rv.setTextColor(R.id.tv_countdown, accent);
+        rv.setTextColor(R.id.btn_prev, secondary);
+        rv.setTextColor(R.id.btn_next, secondary);
+        rv.setInt(R.id.widget_divider, "setBackgroundColor", ThemeManager.hairline(context));
+
+        int[] cellIds = {R.id.cell_0, R.id.cell_1, R.id.cell_2, R.id.cell_3};
         int[] clsIds = {R.id.tv_class_0, R.id.tv_class_1, R.id.tv_class_2, R.id.tv_class_3};
         int[] stIds = {R.id.tv_status_0, R.id.tv_status_1, R.id.tv_status_2, R.id.tv_status_3};
         int[] subjIds = {R.id.tv_subj_0, R.id.tv_subj_1, R.id.tv_subj_2, R.id.tv_subj_3};
         int[] metaIds = {R.id.tv_meta_0, R.id.tv_meta_1, R.id.tv_meta_2, R.id.tv_meta_3};
         int[] pbIds = {R.id.pb_0, R.id.pb_1, R.id.pb_2, R.id.pb_3};
 
-        for (int widgetId : ids) {
-            RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.widget_schedule);
-            rv.setTextViewText(R.id.tv_time, header[0]);
-            rv.setTextViewText(R.id.tv_date, header[1]);
+        for (int i = 0; i < clsIds.length; i++) {
+            if (i >= states.size()) {
+                rv.setViewVisibility(cellIds[i], View.GONE);
+                continue;
+            }
+            rv.setViewVisibility(cellIds[i], View.VISIBLE);
+            ScheduleData.ClassState st = states.get(i);
+            rv.setTextViewText(clsIds[i], st.cls);
+            rv.setTextViewText(stIds[i], st.status);
+            rv.setTextViewText(subjIds[i], st.subject);
+            rv.setTextViewText(metaIds[i], st.meta);
+            rv.setTextColor(clsIds[i], primary);
+            rv.setTextColor(stIds[i], statusColor(st.status, accent, secondary, muted));
+            rv.setTextColor(subjIds[i], primary);
+            rv.setTextColor(metaIds[i], muted);
+            rv.setViewVisibility(metaIds[i], compact ? View.GONE : View.VISIBLE);
+            rv.setInt(pbIds[i], "setColorFilter", accent);
+            if (!compact && st.showProgress) {
+                rv.setViewVisibility(pbIds[i], View.VISIBLE);
+                rv.setInt(pbIds[i], "setImageLevel", st.progress * 100);
+            } else {
+                rv.setViewVisibility(pbIds[i], View.GONE);
+            }
+        }
 
-            for (int i = 0; i < states.size() && i < 4; i++) {
-                ScheduleData.ClassState st = states.get(i);
-                rv.setTextViewText(clsIds[i], st.cls);
-                rv.setTextViewText(stIds[i], st.status);
-                rv.setTextViewText(subjIds[i], st.subject);
-                rv.setTextViewText(metaIds[i], st.meta);
+        Intent openIntent = new Intent(context, MainActivity.class);
+        PendingIntent openPi = PendingIntent.getActivity(
+                context, REQ_OPEN_BASE + widgetId, openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        rv.setOnClickPendingIntent(R.id.widget_root, openPi);
+        rv.setOnClickPendingIntent(R.id.btn_prev,
+                navIntent(context, widgetId, ACTION_PREV, 0));
+        rv.setOnClickPendingIntent(R.id.btn_next,
+                navIntent(context, widgetId, ACTION_NEXT, 1));
+        rv.setOnClickPendingIntent(R.id.tv_date,
+                navIntent(context, widgetId, ACTION_TODAY, 2));
 
-                if (st.showProgress) {
-                    rv.setViewVisibility(pbIds[i], View.VISIBLE);
-                    rv.setInt(pbIds[i], "setImageLevel", st.progress * 100);
-                } else {
-                    rv.setViewVisibility(pbIds[i], View.GONE);
+        manager.updateAppWidget(widgetId, rv);
+    }
+
+    private static int optionDp(Bundle options, String key, int fallback) {
+        if (options == null) return fallback;
+        int value = options.getInt(key, 0);
+        return value > 0 ? value : fallback;
+    }
+
+    private static List<ScheduleData.ClassState> buildStates(Context context, Calendar viewCal,
+                                                              int offset) {
+        List<ScheduleData.ClassState> result = new ArrayList<>();
+        if (offset == 0) {
+            List<ScheduleData.ClassState> today = ScheduleData.getStates(context);
+            for (String cls : ScheduleData.CLASSES) {
+                ScheduleData.ClassState found = null;
+                for (ScheduleData.ClassState state : today) {
+                    if (state.cls.equals(cls)) {
+                        found = state;
+                        break;
+                    }
+                }
+                if (found != null) {
+                    result.add(found);
                 }
             }
-
-            Intent openIntent = new Intent(context, MainActivity.class);
-            PendingIntent openPi = PendingIntent.getActivity(
-                    context, REQ_OPEN, openIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            );
-            rv.setOnClickPendingIntent(R.id.widget_root, openPi);
-
-            manager.updateAppWidget(widgetId, rv);
+            return result;
         }
+
+        String day = ScheduleData.dayKeyFor(viewCal);
+        for (String cls : ScheduleData.CLASSES) {
+            if (day == null) {
+                result.add(new ScheduleData.ClassState(cls, "ВЫХОДНОЙ",
+                        "Уроков нет", "", 0, false));
+                continue;
+            }
+            List<ScheduleData.Lesson> lessons = ScheduleData.getLessons(context, cls, day);
+            int[][] bells = ScheduleData.bellsFor(day);
+            int count = Math.min(lessons.size(), bells.length);
+            if (count == 0) {
+                result.add(new ScheduleData.ClassState(cls, "СВОБОДНО",
+                        "Уроков нет", "", 0, false));
+                continue;
+            }
+            String subject = lessons.get(0).subject;
+            if (count > 1) {
+                subject = subject + "…";
+            }
+            String status = count + " " + lessonWordUpper(count);
+            String meta = ScheduleData.fmtTime(bells[0][0]) + "–"
+                    + ScheduleData.fmtTime(bells[count - 1][1]);
+            result.add(new ScheduleData.ClassState(cls, status, subject, meta, 0, false));
+        }
+        return result;
+    }
+
+    private static String lessonWordUpper(int count) {
+        int mod100 = count % 100;
+        int mod10 = count % 10;
+        if (mod10 == 1 && mod100 != 11) return "УРОК";
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "УРОКА";
+        return "УРОКОВ";
+    }
+
+    private static boolean isAccentStatus(String status) {
+        if (status == null) return false;
+        return status.startsWith("СЕЙЧАС")
+                || "ДО НАЧАЛА".equals(status)
+                || "ПЕРЕМЕНА".equals(status)
+                || status.endsWith(" УРОК")
+                || status.endsWith(" УРОКА")
+                || status.endsWith(" УРОКОВ");
+    }
+
+    private static int statusColor(String status, int accent, int secondary, int muted) {
+        if (isAccentStatus(status)) return accent;
+        if ("ВЫХОДНОЙ".equals(status)) return muted;
+        return secondary;
+    }
+
+    private static String buildDateLabel(Calendar viewCal, int offset) {
+        if (offset == 0) {
+            return "СЕГОДНЯ";
+        }
+        String[] shortDays = {"ВС", "ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ"};
+        int dow = viewCal.get(Calendar.DAY_OF_WEEK) - 1;
+        String date = String.format(Locale.US, "%02d.%02d",
+                viewCal.get(Calendar.DAY_OF_MONTH), viewCal.get(Calendar.MONTH) + 1);
+        return shortDays[dow] + " " + date + " ↺";
+    }
+
+    private static String buildCountdown(Calendar now, int offset) {
+        if (offset != 0) {
+            return "";
+        }
+        String day = ScheduleData.dayKeyFor(now);
+        if (day == null) {
+            return "выходной";
+        }
+        int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        int[][] bells = ScheduleData.bellsFor(day);
+        int first = bells[0][0];
+        int last = bells[bells.length - 1][1];
+        if (nowMin < first) {
+            return "до начала " + fmtLeft(first - nowMin);
+        }
+        for (int i = 0; i < bells.length; i++) {
+            int start = bells[i][0];
+            int end = bells[i][1];
+            if (nowMin >= start && nowMin < end) {
+                return "до звонка " + fmtLeft(end - nowMin);
+            }
+        }
+        for (int i = 0; i < bells.length - 1; i++) {
+            int end = bells[i][1];
+            int nextStart = bells[i + 1][0];
+            if (nowMin >= end && nowMin < nextStart) {
+                return "до урока " + fmtLeft(nextStart - nowMin);
+            }
+        }
+        if (nowMin >= last) {
+            return "уроки закончились";
+        }
+        return "";
+    }
+
+    private static String fmtLeft(int mins) {
+        if (mins < 0) mins = 0;
+        if (mins < 60) return mins + " мин";
+        int h = mins / 60;
+        int m = mins % 60;
+        return m == 0 ? h + " ч" : h + " ч " + m + " мин";
+    }
+
+    private static synchronized Bitmap getCardBitmap(Context context, int widthDp, int heightDp) {
+        float density = context.getResources().getDisplayMetrics().density;
+        float scale = Math.min(Math.max(density, 1f), 2f);
+        float w = Math.max(120, widthDp) * scale;
+        float h = Math.max(90, heightDp) * scale;
+        long maxArea = 160_000L;
+        if ((long) w * (long) h > maxArea) {
+            float factor = (float) Math.sqrt(maxArea / (double) (w * h));
+            scale *= factor;
+            w *= factor;
+            h *= factor;
+        }
+        int bw = Math.max(64, Math.round(w));
+        int bh = Math.max(48, Math.round(h));
+        int board = ThemeManager.board(context);
+        int strokeColor = ThemeManager.hairlineStrong(context);
+        String key = bw + "x" + bh + ":" + board + ":" + strokeColor;
+        if (key.equals(cachedCardKey) && cachedCard != null && !cachedCard.isRecycled()) {
+            return cachedCard;
+        }
+
+        Bitmap bitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        float radius = 22f * scale;
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setColor(board);
+        fill.setStyle(Paint.Style.FILL);
+        canvas.drawRoundRect(new RectF(0f, 0f, bw, bh), radius, radius, fill);
+
+        float stroke = Math.max(1f, scale);
+        float inset = stroke / 2f;
+        Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+        border.setColor(strokeColor);
+        border.setStyle(Paint.Style.STROKE);
+        border.setStrokeWidth(stroke);
+        canvas.drawRoundRect(new RectF(inset, inset, bw - inset, bh - inset),
+                radius, radius, border);
+
+        cachedCardKey = key;
+        cachedCard = bitmap;
+        return bitmap;
     }
 }
