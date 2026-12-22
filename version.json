@@ -1,6 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "1.8",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-1.8.apk",
-  "notes": "Добавлен счётчик среднего балла (оценки 0–10), раздел ГДЗ 11 класс без рекламы."
+  "versionCode": 10,
+  "versionName": "1.9",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-1.9.apk",
+  "notes": "Обновлён экран «Средний балл»: удобная клавиатура 0–10 с кнопкой C, оценки можно убирать нажатием, новая шкала."
 }

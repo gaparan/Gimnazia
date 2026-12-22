@@ -10,9 +10,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:minHeight="56dp"
-        android:orientation="horizontal"
-        android:padding="8dp">
+        android:minHeight="44dp"
+        android:orientation="horizontal">
 
         <ImageButton
             android:id="@+id/btn_gpa_back"
@@ -20,13 +19,14 @@
             android:layout_height="40dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Назад"
-            android:padding="10dp"
+            android:padding="9dp"
             android:src="@drawable/ic_chevron_left" />
 
         <TextView
             android:id="@+id/tv_gpa_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginLeft="2dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
@@ -34,21 +34,7 @@
             android:maxLines="1"
             android:text="Средний балл"
             android:textColor="@color/text_primary"
-            android:textSize="18sp" />
-
-        <TextView
-            android:id="@+id/btn_gpa_clear"
-            android:layout_width="44dp"
-            android:layout_height="40dp"
-            android:clickable="true"
-            android:contentDescription="Сбросить оценки"
-            android:focusable="true"
-            android:fontFamily="monospace"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:text="C"
-            android:textColor="@color/text_secondary"
-            android:textSize="16sp" />
+            android:textSize="20sp" />
     </LinearLayout>
 
     <ScrollView
@@ -61,16 +47,13 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingLeft="20dp"
-            android:paddingTop="12dp"
-            android:paddingRight="20dp"
-            android:paddingBottom="24dp">
+            android:orientation="vertical">
 
             <TextView
                 android:id="@+id/tv_gpa_caption"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
                 android:includeFontPadding="false"
                 android:text="Оценки от 0 до 10"
                 android:textColor="@color/text_muted"
@@ -98,7 +81,7 @@
                         android:includeFontPadding="false"
                         android:text="—"
                         android:textColor="@color/text_primary"
-                        android:textSize="60sp" />
+                        android:textSize="56sp" />
 
                     <TextView
                         android:id="@+id/tv_gpa_out_of"
@@ -123,19 +106,19 @@
                     android:textSize="13sp" />
 
                 <FrameLayout
-                    android:id="@+id/gpa_scale_holder"
+                    android:id="@+id/gpa_meter_holder"
                     android:layout_width="match_parent"
-                    android:layout_height="44dp"
+                    android:layout_height="12dp"
                     android:layout_marginTop="20dp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="8dp"
                     android:orientation="horizontal">
 
                     <TextView
-                        android:id="@+id/tv_gpa_scale_min"
+                        android:id="@+id/tv_gpa_meter_min"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
@@ -145,7 +128,7 @@
                         android:textSize="11sp" />
 
                     <TextView
-                        android:id="@+id/tv_gpa_scale_mid"
+                        android:id="@+id/tv_gpa_meter_mid"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
@@ -156,7 +139,7 @@
                         android:textSize="11sp" />
 
                     <TextView
-                        android:id="@+id/tv_gpa_scale_max"
+                        android:id="@+id/tv_gpa_meter_max"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
@@ -178,21 +161,35 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
-            <GridLayout
+            <LinearLayout
                 android:id="@+id/gpa_keypad"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:columnCount="4" />
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/tv_gpa_history_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:includeFontPadding="false"
+                android:text="Добавленные оценки"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/gpa_history"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
 
             <TextView
                 android:id="@+id/tv_gpa_recent"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="8dp"
                 android:includeFontPadding="false"
-                android:lineSpacingExtra="4dp"
-                android:text="Оценки появятся здесь"
+                android:text="Пока пусто — нажмите на оценку выше"
                 android:textColor="@color/text_muted"
                 android:textSize="13sp" />
         </LinearLayout>

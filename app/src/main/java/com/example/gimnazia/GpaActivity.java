@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -15,7 +16,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
-import android.widget.GridLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -36,7 +36,8 @@ public class GpaActivity extends Activity {
     private TextView tvCount;
     private TextView tvRecent;
     private TextView btnClear;
-    private GradeScaleView scaleView;
+    private LinearLayout historyView;
+    private GradeMeterView meterView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,19 +64,6 @@ public class GpaActivity extends Activity {
         TextView tvTitle = findViewById(R.id.tv_gpa_title);
         tvTitle.setTextColor(ThemeManager.textPrimary(this));
 
-        btnClear = findViewById(R.id.btn_gpa_clear);
-        btnClear.setTextColor(ThemeManager.textSecondary(this));
-        btnClear.setTypeface(Typeface.MONOSPACE);
-        btnClear.setBackground(ThemeManager.ghostButtonBg(this));
-        btnClear.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                grades.clear();
-                saveGrades();
-                render();
-            }
-        });
-
         TextView tvCaption = findViewById(R.id.tv_gpa_caption);
         tvCaption.setTextColor(ThemeManager.textMuted(this));
 
@@ -93,16 +81,16 @@ public class GpaActivity extends Activity {
         tvCount = findViewById(R.id.tv_gpa_count);
         tvCount.setTextColor(ThemeManager.textSecondary(this));
 
-        FrameLayout scaleHolder = findViewById(R.id.gpa_scale_holder);
-        scaleView = new GradeScaleView(this);
-        scaleHolder.addView(scaleView, new FrameLayout.LayoutParams(
+        FrameLayout meterHolder = findViewById(R.id.gpa_meter_holder);
+        meterView = new GradeMeterView(this);
+        meterHolder.addView(meterView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
-        int[] scaleLabelIds = {
-                R.id.tv_gpa_scale_min, R.id.tv_gpa_scale_mid, R.id.tv_gpa_scale_max
+        int[] meterLabelIds = {
+                R.id.tv_gpa_meter_min, R.id.tv_gpa_meter_mid, R.id.tv_gpa_meter_max
         };
-        for (int id : scaleLabelIds) {
+        for (int id : meterLabelIds) {
             TextView label = findViewById(id);
             label.setTextColor(ThemeManager.textMuted(this));
             label.setTypeface(Typeface.MONOSPACE);
@@ -111,66 +99,157 @@ public class GpaActivity extends Activity {
         TextView tvAddLabel = findViewById(R.id.tv_gpa_add_label);
         tvAddLabel.setTextColor(ThemeManager.textSecondary(this));
 
-        GridLayout keypad = findViewById(R.id.gpa_keypad);
+        LinearLayout keypad = findViewById(R.id.gpa_keypad);
         buildKeypad(keypad);
+
+        TextView tvHistoryLabel = findViewById(R.id.tv_gpa_history_label);
+        tvHistoryLabel.setTextColor(ThemeManager.textSecondary(this));
+
+        historyView = findViewById(R.id.gpa_history);
 
         tvRecent = findViewById(R.id.tv_gpa_recent);
         tvRecent.setTextColor(ThemeManager.textMuted(this));
-        tvRecent.setTypeface(Typeface.MONOSPACE);
 
         render();
     }
 
     private void applyInsets() {
         final View root = findViewById(R.id.gpa_root);
+        final int baseSide = dp(20);
+        final int baseTop = dp(12);
+        final int baseBottom = dp(12);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             @SuppressWarnings("deprecation")
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
                 v.setPadding(
-                        insets.getSystemWindowInsetLeft(),
-                        insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(),
-                        insets.getSystemWindowInsetBottom());
+                        baseSide + insets.getSystemWindowInsetLeft(),
+                        baseTop + insets.getSystemWindowInsetTop(),
+                        baseSide + insets.getSystemWindowInsetRight(),
+                        baseBottom + insets.getSystemWindowInsetBottom());
                 return insets;
             }
         });
     }
 
-    private void buildKeypad(GridLayout keypad) {
-        keypad.setColumnCount(4);
-        int gap = dp(4);
-        int keyHeight = dp(52);
-        for (int n = 0; n <= 10; n++) {
-            final int grade = n;
-            TextView key = new TextView(this);
-            key.setText(String.valueOf(n));
-            key.setTextSize(20);
-            key.setTypeface(Typeface.MONOSPACE);
-            key.setGravity(Gravity.CENTER);
-            key.setTextColor(ThemeManager.textPrimary(this));
-            key.setBackground(keyBackground());
-            key.setClickable(true);
-            key.setFocusable(true);
-            key.setContentDescription("Оценка " + n);
-            key.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    grades.add(grade);
-                    saveGrades();
-                    render();
-                    v.animate().cancel();
-                    v.setScaleX(0.96f);
-                    v.setScaleY(0.96f);
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(110).start();
+    private void buildKeypad(LinearLayout keypad) {
+        int[] order = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1};
+        for (int row = 0; row < 3; row++) {
+            LinearLayout rowView = new LinearLayout(this);
+            rowView.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            if (row > 0) {
+                rowLp.topMargin = dp(8);
+            }
+            for (int col = 0; col < 4; col++) {
+                final int value = order[row * 4 + col];
+                boolean isClear = value < 0;
+                TextView key = new TextView(this);
+                key.setText(isClear ? "C" : String.valueOf(value));
+                key.setTextSize(20);
+                key.setTypeface(Typeface.MONOSPACE);
+                key.setGravity(Gravity.CENTER);
+                key.setIncludeFontPadding(false);
+                key.setClickable(true);
+                key.setFocusable(true);
+                key.setBackground(isClear ? clearKeyBackground() : keyBackground());
+                key.setTextColor(isClear
+                        ? ThemeManager.accent(this)
+                        : ThemeManager.textPrimary(this));
+                key.setContentDescription(isClear
+                        ? "Сбросить все оценки"
+                        : "Оценка " + value);
+                if (isClear) {
+                    btnClear = key;
+                    key.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            if (!grades.isEmpty()) {
+                                grades.clear();
+                                saveGrades();
+                                render();
+                            }
+                        }
+                    });
+                } else {
+                    key.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            grades.add(value);
+                            saveGrades();
+                            render();
+                        }
+                    });
                 }
-            });
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = 0;
-            lp.height = keyHeight;
-            lp.columnSpec = GridLayout.spec(n % 4, 1f);
-            lp.setMargins(gap, gap, gap, gap);
-            keypad.addView(key, lp);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        0, dp(56), 1f);
+                if (col < 3) {
+                    lp.rightMargin = dp(8);
+                }
+                rowView.addView(key, lp);
+            }
+            keypad.addView(rowView, rowLp);
+        }
+    }
+
+    private void buildHistory() {
+        historyView.removeAllViews();
+        int count = grades.size();
+        if (count == 0) {
+            historyView.setVisibility(View.GONE);
+            tvRecent.setVisibility(View.VISIBLE);
+            return;
+        }
+        historyView.setVisibility(View.VISIBLE);
+        tvRecent.setVisibility(View.GONE);
+
+        int rows = (count + 5) / 6;
+        for (int row = 0; row < rows; row++) {
+            LinearLayout rowView = new LinearLayout(this);
+            rowView.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            rowLp.topMargin = dp(8);
+            for (int col = 0; col < 6; col++) {
+                int index = row * 6 + col;
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        0, dp(40), 1f);
+                if (col < 5) {
+                    lp.rightMargin = dp(8);
+                }
+                if (index < count) {
+                    final int removeIndex = index;
+                    final int grade = grades.get(index);
+                    TextView chip = new TextView(this);
+                    chip.setText(String.valueOf(grade));
+                    chip.setTextSize(15);
+                    chip.setTypeface(Typeface.MONOSPACE);
+                    chip.setGravity(Gravity.CENTER);
+                    chip.setIncludeFontPadding(false);
+                    chip.setClickable(true);
+                    chip.setFocusable(true);
+                    chip.setTextColor(ThemeManager.textPrimary(this));
+                    chip.setBackground(chipBackground());
+                    chip.setContentDescription("Убрать оценку " + grade);
+                    chip.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            if (removeIndex >= 0 && removeIndex < grades.size()) {
+                                grades.remove(removeIndex);
+                                saveGrades();
+                                render();
+                            }
+                        }
+                    });
+                    rowView.addView(chip, lp);
+                } else {
+                    rowView.addView(new View(this), lp);
+                }
+            }
+            historyView.addView(rowView, rowLp);
         }
     }
 
@@ -179,6 +258,22 @@ public class GpaActivity extends Activity {
                 ThemeManager.surface(this), 12f, ThemeManager.hairline(this), 1f);
         Drawable mask = ThemeManager.rounded(this, 0xFFFFFFFF, 12f);
         int ripple = ThemeManager.withAlpha(ThemeManager.textPrimary(this), 0x26);
+        return new RippleDrawable(ColorStateList.valueOf(ripple), content, mask);
+    }
+
+    private Drawable clearKeyBackground() {
+        GradientDrawable content = ThemeManager.roundedStroke(this,
+                0x00000000, 12f, ThemeManager.hairlineStrong(this), 1f);
+        Drawable mask = ThemeManager.rounded(this, 0xFFFFFFFF, 12f);
+        int ripple = ThemeManager.withAlpha(ThemeManager.accent(this), 0x33);
+        return new RippleDrawable(ColorStateList.valueOf(ripple), content, mask);
+    }
+
+    private Drawable chipBackground() {
+        GradientDrawable content = ThemeManager.roundedStroke(this,
+                ThemeManager.surface(this), 10f, ThemeManager.hairline(this), 1f);
+        Drawable mask = ThemeManager.rounded(this, 0xFFFFFFFF, 10f);
+        int ripple = ThemeManager.withAlpha(ThemeManager.accent(this), 0x26);
         return new RippleDrawable(ColorStateList.valueOf(ripple), content, mask);
     }
 
@@ -194,28 +289,15 @@ public class GpaActivity extends Activity {
             double avg = sum / count;
             tvAverage.setText(String.format(new Locale("ru"), "%.1f", avg));
             tvCount.setText(count + " " + plural(count, "оценка", "оценки", "оценок"));
-            scaleView.setValue((float) avg);
-
-            StringBuilder sb = new StringBuilder();
-            int start = Math.max(0, count - 20);
-            if (start > 0) {
-                sb.append("… ");
-            }
-            for (int i = start; i < count; i++) {
-                if (i > start) {
-                    sb.append(" · ");
-                }
-                sb.append(grades.get(i));
-            }
-            tvRecent.setText("Оценки: " + sb);
+            meterView.setValue((float) avg);
             btnClear.setAlpha(1f);
         } else {
             tvAverage.setText("—");
             tvCount.setText("Нет оценок");
-            scaleView.setValue(-1f);
-            tvRecent.setText("Оценки появятся здесь");
+            meterView.setValue(-1f);
             btnClear.setAlpha(0.45f);
         }
+        buildHistory();
     }
 
     private String plural(int n, String one, String few, String many) {
@@ -262,15 +344,14 @@ public class GpaActivity extends Activity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    private static class GradeScaleView extends View {
+    private static class GradeMeterView extends View {
 
-        private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint tickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint markerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path clip = new Path();
         private float value = -1f;
 
-        GradeScaleView(Context context) {
+        GradeMeterView(Context context) {
             super(context);
         }
 
@@ -288,35 +369,30 @@ public class GpaActivity extends Activity {
                 return;
             }
             float density = getResources().getDisplayMetrics().density;
-            float inset = 8f * density;
-            float left = inset;
-            float right = w - inset;
-            float y = h / 2f + 6f * density;
+            int segments = 10;
+            float gap = 4f * density;
+            float segWidth = (w - gap * (segments - 1)) / segments;
+            float radius = h / 2f;
 
-            trackPaint.setColor(ThemeManager.hairlineStrong(getContext()));
-            trackPaint.setStrokeWidth(Math.max(1f, density));
-            canvas.drawLine(left, y, right, y, trackPaint);
+            bgPaint.setColor(ThemeManager.withAlpha(
+                    ThemeManager.textPrimary(getContext()), 0x1F));
+            fillPaint.setColor(ThemeManager.accent(getContext()));
+            float frac = value < 0 ? 0f : Math.max(0f, Math.min(1f, value / 10f));
+            float filled = frac * segments;
 
-            tickPaint.setColor(ThemeManager.withAlpha(
-                    ThemeManager.textMuted(getContext()), 0x66));
-            tickPaint.setStrokeWidth(Math.max(1f, density));
-            for (int i = 0; i <= 10; i++) {
-                float x = left + (right - left) * i / 10f;
-                float len = (i % 5 == 0 ? 7f : 4f) * density;
-                canvas.drawLine(x, y, x, y + len, tickPaint);
-            }
-
-            if (value >= 0f) {
-                float frac = Math.max(0f, Math.min(1f, value / 10f));
-                float x = left + (right - left) * frac;
-                trackPaint.setColor(ThemeManager.accent(getContext()));
-                trackPaint.setStrokeWidth(Math.max(2f, 2f * density));
-                canvas.drawLine(left, y, x, y, trackPaint);
-
-                markerPaint.setColor(ThemeManager.accent(getContext()));
-                canvas.drawCircle(x, y, 6f * density, markerPaint);
-                dotPaint.setColor(ThemeManager.ink(getContext()));
-                canvas.drawCircle(x, y, 2f * density, dotPaint);
+            for (int i = 0; i < segments; i++) {
+                float left = i * (segWidth + gap);
+                float right = left + segWidth;
+                canvas.drawRoundRect(left, 0, right, h, radius, radius, bgPaint);
+                float part = Math.max(0f, Math.min(1f, filled - i));
+                if (part > 0f) {
+                    canvas.save();
+                    clip.reset();
+                    clip.addRoundRect(left, 0, right, h, radius, radius, Path.Direction.CW);
+                    canvas.clipPath(clip);
+                    canvas.drawRect(left, 0, left + segWidth * part, h, fillPaint);
+                    canvas.restore();
+                }
             }
         }
     }
