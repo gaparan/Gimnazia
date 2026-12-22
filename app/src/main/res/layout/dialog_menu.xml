@@ -75,6 +75,23 @@
             android:textSize="15sp" />
 
         <TextView
+            android:id="@+id/btn_menu_avg"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?android:attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="46dp"
+            android:paddingLeft="4dp"
+            android:paddingTop="10dp"
+            android:paddingRight="4dp"
+            android:paddingBottom="10dp"
+            android:text="Средний балл"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <TextView
             android:id="@+id/btn_menu_theme"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

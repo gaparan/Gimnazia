@@ -818,6 +818,7 @@ public class MainActivity extends Activity {
         TextView tvRole = content.findViewById(R.id.tv_menu_role);
         TextView tvVersion = content.findViewById(R.id.tv_menu_version);
         TextView btnGdz = content.findViewById(R.id.btn_menu_gdz);
+        TextView btnAvg = content.findViewById(R.id.btn_menu_avg);
         TextView btnTheme = content.findViewById(R.id.btn_menu_theme);
         TextView btnBroadcast = content.findViewById(R.id.btn_menu_broadcast);
         TextView btnResetMenu = content.findViewById(R.id.btn_menu_reset);
@@ -850,6 +851,13 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 dialog.dismiss();
                 startActivity(new Intent(MainActivity.this, GdzActivity.class));
+            }
+        });
+        btnAvg.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                startActivity(new Intent(MainActivity.this, GpaActivity.class));
             }
         });
         content.findViewById(R.id.btn_menu_sync).setOnClickListener(new View.OnClickListener() {

@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-1.6.apk",
-  "notes": "Рассылка сообщений теперь работает через Supabase: без Firebase и Google-ключей. Сообщения приходят как уведомления, пока приложение запущено."
+  "versionCode": 8,
+  "versionName": "1.7",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-1.7.apk",
+  "notes": "Добавлены ГДЗ 11 класс без рекламы и счётчик среднего балла; исправлено обновление по кнопке «Обновить»."
 }
