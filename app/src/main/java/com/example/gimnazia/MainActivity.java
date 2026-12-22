@@ -20,10 +20,12 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -84,6 +86,7 @@ public class MainActivity extends Activity {
     private Dialog loginDialog;
     private Dialog themeDialog;
     private Dialog broadcastDialog;
+    private View settingsView;
     private boolean notificationPermissionRequested;
 
     private boolean isAdmin;
@@ -151,7 +154,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.btn_settings).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showMenuDialog();
+                showSettings();
             }
         });
         findViewById(R.id.btn_prev).setOnClickListener(new View.OnClickListener() {
@@ -199,8 +202,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        boolean wasAdmin = isAdmin;
         isAdmin = SupabaseClient.isAdmin(this);
         render();
+        if (wasAdmin != isAdmin) {
+            refreshSettingsIfOpen();
+        }
         ScheduleWidgetProvider.updateAll(this);
         requestNotificationPermissionIfNeeded();
         pendingRealtimeSync = false;
@@ -656,29 +663,33 @@ public class MainActivity extends Activity {
         target.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                long now = System.currentTimeMillis();
-                if (now - lastSecretTapAt > 2500L) {
-                    secretTapCount = 0;
-                }
-                lastSecretTapAt = now;
-                secretTapCount++;
-                if (secretTapCount >= 10) {
-                    secretTapCount = 0;
-                    if (SupabaseClient.isAdmin(MainActivity.this)) {
-                        Toast.makeText(MainActivity.this, "Вы уже администратор",
-                                Toast.LENGTH_SHORT).show();
-                    } else {
-                        if (menuDialog != null && menuDialog.isShowing()) {
-                            menuDialog.dismiss();
-                            menuDialog = null;
-                        }
-                        if (loginDialog == null || !loginDialog.isShowing()) {
-                            showLoginDialog();
-                        }
-                    }
-                }
+                handleSecretTap();
             }
         });
+    }
+
+    private void handleSecretTap() {
+        long now = System.currentTimeMillis();
+        if (now - lastSecretTapAt > 2500L) {
+            secretTapCount = 0;
+        }
+        lastSecretTapAt = now;
+        secretTapCount++;
+        if (secretTapCount >= 10) {
+            secretTapCount = 0;
+            if (SupabaseClient.isAdmin(MainActivity.this)) {
+                Toast.makeText(MainActivity.this, "Вы уже администратор",
+                        Toast.LENGTH_SHORT).show();
+            } else {
+                if (menuDialog != null && menuDialog.isShowing()) {
+                    menuDialog.dismiss();
+                    menuDialog = null;
+                }
+                if (loginDialog == null || !loginDialog.isShowing()) {
+                    showLoginDialog();
+                }
+            }
+        }
     }
 
     private SharedPreferences sharedPrefs() {
@@ -811,6 +822,128 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void showSettings() {
+        if (settingsView != null) {
+            return;
+        }
+        isAdmin = SupabaseClient.isAdmin(this);
+        String name = currentVersionName();
+        String shortVersion = name.isEmpty()
+                ? String.valueOf(currentVersionCode()) : name;
+        String fullVersion = shortVersion + " (" + currentVersionCode() + ")";
+        settingsView = new IosSettingsScreen(this, isAdmin, shortVersion, fullVersion,
+                new IosSettingsScreen.Listener() {
+                    @Override
+                    public void onOpenSchedule() {
+                        hideSettings();
+                    }
+
+                    @Override
+                    public void onOpenGdz() {
+                        startActivity(new Intent(MainActivity.this, GdzActivity.class));
+                    }
+
+                    @Override
+                    public void onOpenGpa() {
+                        startActivity(new Intent(MainActivity.this, GpaActivity.class));
+                    }
+
+                    @Override
+                    public void onSync() {
+                        syncNow(true);
+                    }
+
+                    @Override
+                    public void onOpenNotifications() {
+                        openNotificationSettings();
+                    }
+
+                    @Override
+                    public void onOpenUpdates() {
+                        showAboutDialog();
+                    }
+
+                    @Override
+                    public void onOpenTheme() {
+                        showThemeDialog();
+                    }
+
+                    @Override
+                    public void onOpenBroadcast() {
+                        showBroadcastDialog();
+                    }
+
+                    @Override
+                    public void onResetSchedule() {
+                        showResetDialog();
+                    }
+
+                    @Override
+                    public void onLogout() {
+                        SupabaseClient.signOut(MainActivity.this);
+                        isAdmin = false;
+                        render();
+                        refreshSettingsIfOpen();
+                        Toast.makeText(MainActivity.this, "Выход из админки",
+                                Toast.LENGTH_SHORT).show();
+                    }
+
+                    @Override
+                    public void onVersionTap() {
+                        handleSecretTap();
+                    }
+                }).getView();
+        ViewGroup content = findViewById(android.R.id.content);
+        content.addView(settingsView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void hideSettings() {
+        if (settingsView == null) {
+            return;
+        }
+        ViewParent parent = settingsView.getParent();
+        if (parent instanceof ViewGroup) {
+            ((ViewGroup) parent).removeView(settingsView);
+        }
+        settingsView = null;
+    }
+
+    private void refreshSettingsIfOpen() {
+        if (settingsView == null) {
+            return;
+        }
+        hideSettings();
+        showSettings();
+    }
+
+    private void openNotificationSettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            startActivity(intent);
+        } catch (Exception e) {
+            try {
+                Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+            } catch (Exception ignored) {
+                Toast.makeText(this, "Не удалось открыть настройки уведомлений",
+                        Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (settingsView != null) {
+            hideSettings();
+            return;
+        }
+        super.onBackPressed();
+    }
+
     private void showMenuDialog() {
         if (menuDialog != null && menuDialog.isShowing()) {
             return;
@@ -905,6 +1038,7 @@ public class MainActivity extends Activity {
                 SupabaseClient.signOut(MainActivity.this);
                 isAdmin = false;
                 render();
+                refreshSettingsIfOpen();
                 Toast.makeText(MainActivity.this, "Выход из админки", Toast.LENGTH_SHORT).show();
             }
         });
@@ -969,6 +1103,7 @@ public class MainActivity extends Activity {
                                 dialog.dismiss();
                                 isAdmin = true;
                                 render();
+                                refreshSettingsIfOpen();
                                 syncNow(true);
                                 Toast.makeText(MainActivity.this, "Вход выполнен",
                                         Toast.LENGTH_SHORT).show();
@@ -1103,6 +1238,7 @@ public class MainActivity extends Activity {
                                 render();
                                 ScheduleWidgetProvider.updateAll(MainActivity.this);
                                 ScheduleWidgetProvider.scheduleNext(MainActivity.this);
+                                refreshSettingsIfOpen();
                                 Toast.makeText(MainActivity.this,
                                         "Оформление сохранено", Toast.LENGTH_SHORT).show();
                             }
