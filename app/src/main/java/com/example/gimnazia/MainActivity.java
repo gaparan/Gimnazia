@@ -250,9 +250,9 @@ public class MainActivity extends Activity {
 
     private void applyInsets() {
         final View root = findViewById(R.id.root);
-        final int baseSide = dp(20);
-        final int baseTop = dp(12);
-        final int baseBottom = dp(12);
+        final int baseSide = dp(16);
+        final int baseTop = dp(8);
+        final int baseBottom = dp(16);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             @SuppressWarnings("deprecation")
@@ -296,7 +296,7 @@ public class MainActivity extends Activity {
         View hero = findViewById(R.id.hero);
         hero.setBackground(ThemeManager.boardBg(this));
         TextView sectionTitle = findViewById(R.id.tv_section_title);
-        sectionTitle.setTextColor(ThemeManager.textSecondary(this));
+        sectionTitle.setTextColor(ThemeManager.textPrimary(this));
         tvCount.setTextColor(ThemeManager.textMuted(this));
 
         btnAdd.setBackground(ThemeManager.primaryButtonBg(this));
@@ -321,15 +321,16 @@ public class MainActivity extends Activity {
             boolean selected = cls.equals(selectedClass);
             TextView chip = new TextView(this);
             chip.setText(cls);
-            chip.setTextSize(13);
+            chip.setTextSize(15);
             chip.setTypeface(medium);
             chip.setGravity(Gravity.CENTER);
+            chip.setIncludeFontPadding(false);
             chip.setBackground(ThemeManager.chipBg(this, selected));
             chip.setTextColor(selected
-                    ? ThemeManager.onAccent(this) : ThemeManager.textSecondary(this));
+                    ? ThemeManager.textPrimary(this) : ThemeManager.textSecondary(this));
             chip.setClickable(true);
             chip.setFocusable(true);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(36), 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1f);
             if (i > 0) {
                 lp.setMarginStart(dp(8));
             }
@@ -528,10 +529,10 @@ public class MainActivity extends Activity {
     private void addEmptyCard() {
         TextView tv = new TextView(this);
         tv.setText(isAdmin ? "Нажмите «Добавить урок»" : "На этот день уроков нет");
-        tv.setTextSize(13);
+        tv.setTextSize(15);
         tv.setTextColor(ThemeManager.textMuted(this));
         tv.setBackground(ThemeManager.rowBg(this, false));
-        tv.setPadding(dp(16), dp(16), dp(16), dp(16));
+        tv.setPadding(dp(20), dp(20), dp(20), dp(20));
         list.addView(tv, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
@@ -823,11 +824,13 @@ public class MainActivity extends Activity {
         TextView btnBroadcast = content.findViewById(R.id.btn_menu_broadcast);
         TextView btnResetMenu = content.findViewById(R.id.btn_menu_reset);
         TextView btnLogout = content.findViewById(R.id.btn_menu_logout);
+        View adminGroup = content.findViewById(R.id.menu_admin_group);
 
         tvRole.setText(isAdmin ? "Администратор" : "Просмотр");
         tvVersion.setText(versionLabel());
         registerSecretTap(tvVersion);
         int adminVisibility = isAdmin ? View.VISIBLE : View.GONE;
+        adminGroup.setVisibility(adminVisibility);
         btnTheme.setVisibility(adminVisibility);
         btnBroadcast.setVisibility(adminVisibility);
         btnResetMenu.setVisibility(adminVisibility);
@@ -1011,8 +1014,8 @@ public class MainActivity extends Activity {
                 ThemeManager.K_TEXT_MUTED, ThemeManager.K_ACCENT, ThemeManager.K_NEGATIVE
         };
         final String[] defaults = {
-                "#12110F", "#17160F", "#1C1A18", "#F1EDE3",
-                "#B3AC9E", "#8F8A7E", "#E8501F", "#F26B6F"
+                "#11100E", "#1B1916", "#24211D", "#F4F0E7",
+                "#C4BCAD", "#9C9486", "#FF6A35", "#FF8080"
         };
         JSONObject current = ThemeManager.currentTokens();
         for (int i = 0; i < fields.length; i++) {
@@ -1312,6 +1315,13 @@ public class MainActivity extends Activity {
         dialog.show();
     }
 
+    private void afterEdit() {
+        render();
+        ScheduleWidgetProvider.updateAll(this);
+        ScheduleWidgetProvider.scheduleNext(this);
+        saveScheduleToServer();
+    }
+
     private void showResetDialog() {
         if (!isAdmin) {
             return;
@@ -1492,5 +1502,100 @@ public class MainActivity extends Activity {
     private void requestUpdate(final Updater.UpdateInfo info) {
         if (!getPackageManager().canRequestPackageInstalls()) {
             pendingUpdate = info;
-            waitingForInst
-… and 4673 more characters not shown. Re-read a narrower start_line/end_line range for the rest.
+            waitingForInstallPermission = true;
+            try {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+                Toast.makeText(this, "Разрешите установку обновлений и вернитесь в приложение",
+                        Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Не удалось открыть настройки установки",
+                        Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+        startDownload(info);
+    }
+
+    private void startDownload(final Updater.UpdateInfo info) {
+        if (downloadDialog != null && downloadDialog.isShowing()) {
+            return;
+        }
+        View content = styledContent(R.layout.dialog_download);
+        TextView tvVersion = content.findViewById(R.id.tv_download_version);
+        ImageView progress = content.findViewById(R.id.download_progress);
+        String version = info.versionName.isEmpty()
+                ? String.valueOf(info.versionCode) : info.versionName;
+        tvVersion.setText("Версия " + version);
+        progress.setImageLevel(0);
+
+        final Dialog dialog = new Dialog(this);
+        dialog.setContentView(content);
+        dialog.setCancelable(false);
+        styleDialog(dialog);
+        downloadDialog = dialog;
+        dialog.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(android.content.DialogInterface dialogInterface) {
+                if (downloadDialog == dialog) {
+                    downloadDialog = null;
+                }
+            }
+        });
+        dialog.show();
+
+        Updater.download(info.apkUrl, UpdateFileProvider.apkFile(this),
+                new Updater.DownloadCallback() {
+                    @Override
+                    public void onProgress(final int percent) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (downloadDialog == dialog && dialog.isShowing()) {
+                            progress.setImageLevel(percent * 100);
+                        }
+                    }
+
+                    @Override
+                    public void onDone(File file) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (downloadDialog == dialog && dialog.isShowing()) {
+                            dialog.dismiss();
+                        }
+                        pendingUpdate = null;
+                        waitingForInstallPermission = false;
+                        installDownloaded(file);
+                    }
+
+                    @Override
+                    public void onError() {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (downloadDialog == dialog && dialog.isShowing()) {
+                            dialog.dismiss();
+                        }
+                        Toast.makeText(MainActivity.this,
+                                "Не удалось скачать обновление. Проверьте интернет и попробуйте ещё раз.",
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
+    private void installDownloaded(File file) {
+        try {
+            Uri uri = Uri.parse("content://" + getPackageName() + ".updates/update.apk");
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, "application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "Не удалось открыть установщик обновления",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+}

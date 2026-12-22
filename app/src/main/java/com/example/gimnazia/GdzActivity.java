@@ -159,8 +159,13 @@ public class GdzActivity extends Activity {
         progressBar = findViewById(R.id.gdz_progress);
         webView = findViewById(R.id.gdz_webview);
 
+        findViewById(R.id.gdz_root).setBackgroundColor(ThemeManager.ink(this));
         tvTitle.setTextColor(ThemeManager.textPrimary(this));
-        btnRefresh.setColorFilter(ThemeManager.textSecondary(this));
+        btnBack.setColorFilter(ThemeManager.textPrimary(this));
+        btnRefresh.setColorFilter(ThemeManager.textPrimary(this));
+        webView.setBackgroundColor(ThemeManager.ink(this));
+        progressBar.setProgressTintList(
+                android.content.res.ColorStateList.valueOf(ThemeManager.accent(this)));
 
         btnBack.setOnClickListener(new View.OnClickListener() {
             @Override

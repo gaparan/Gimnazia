@@ -25,15 +25,15 @@ public final class ThemeManager {
     public static final String K_ACCENT = "accent";
     public static final String K_NEGATIVE = "negative";
 
-    private static final int DEF_INK = 0xFF12110F;
-    private static final int DEF_BOARD = 0xFF17160F;
-    private static final int DEF_SURFACE = 0xFF1C1A18;
-    private static final int DEF_RAISED = 0xFF262421;
-    private static final int DEF_TEXT_PRIMARY = 0xFFF1EDE3;
-    private static final int DEF_TEXT_SECONDARY = 0xFFB3AC9E;
-    private static final int DEF_TEXT_MUTED = 0xFF8F8A7E;
-    private static final int DEF_ACCENT = 0xFFE8501F;
-    private static final int DEF_NEGATIVE = 0xFFF26B6F;
+    private static final int DEF_INK = 0xFF11100E;
+    private static final int DEF_BOARD = 0xFF1B1916;
+    private static final int DEF_SURFACE = 0xFF24211D;
+    private static final int DEF_RAISED = 0xFF2F2B26;
+    private static final int DEF_TEXT_PRIMARY = 0xFFF4F0E7;
+    private static final int DEF_TEXT_SECONDARY = 0xFFC4BCAD;
+    private static final int DEF_TEXT_MUTED = 0xFF9C9486;
+    private static final int DEF_ACCENT = 0xFFFF6A35;
+    private static final int DEF_NEGATIVE = 0xFFFF8080;
 
     private static final String PREFS = "gimnazia_theme";
     private static final String KEY = "tokens_v1";
@@ -79,6 +79,9 @@ public final class ThemeManager {
     }
 
     private static void applyParsed(JSONObject tokens) {
+        if (isLegacyPalette(tokens)) {
+            tokens = new JSONObject();
+        }
         ink = optColor(tokens, K_INK, DEF_INK);
         board = optColor(tokens, K_BOARD, DEF_BOARD);
         surface = optColor(tokens, K_SURFACE, DEF_SURFACE);
@@ -94,6 +97,11 @@ public final class ThemeManager {
         } else {
             raised = blend(surface, textPrimary, 0.07f);
         }
+    }
+
+    private static boolean isLegacyPalette(JSONObject tokens) {
+        return optColor(tokens, K_INK, 0) == 0xFF12110F
+                && optColor(tokens, K_TEXT_PRIMARY, 0) == 0xFFF1EDE3;
     }
 
     private static int optColor(JSONObject obj, String key, int fallback) {
@@ -252,11 +260,11 @@ public final class ThemeManager {
     }
 
     public static Drawable boardBg(Context context) {
-        return roundedStroke(context, board(context), 22f, hairlineStrong(context), 1f);
+        return roundedStroke(context, board(context), 20f, hairlineStrong(context), 1f);
     }
 
     public static Drawable dialogBg(Context context) {
-        return roundedStroke(context, surface(context), 20f, hairlineStrong(context), 1f);
+        return roundedStroke(context, surface(context), 24f, hairlineStrong(context), 1f);
     }
 
     public static Drawable rowBg(Context context, boolean current) {
@@ -272,30 +280,32 @@ public final class ThemeManager {
     }
 
     public static Drawable chipBg(Context context, boolean selected) {
+        Drawable mask = rounded(context, 0xFFFFFFFF, 10f);
         if (selected) {
-            Drawable content = rounded(context, accent(context), 8f);
-            return ripple(content, 0x33FFFFFF, null);
+            Drawable content = roundedStroke(context, raised(context), 10f,
+                    hairlineStrong(context), 1f);
+            return ripple(content, withAlpha(accent(context), 0x26), mask);
         }
-        Drawable content = roundedStroke(context, 0x00000000, 8f, hairline(context), 1f);
-        return ripple(content, withAlpha(textPrimary(context), 0x26), null);
+        Drawable content = roundedStroke(context, 0x00000000, 10f, hairline(context), 1f);
+        return ripple(content, withAlpha(textPrimary(context), 0x1F), mask);
     }
 
     public static Drawable primaryButtonBg(Context context) {
-        Drawable content = rounded(context, textPrimary(context), 10f);
+        Drawable content = rounded(context, textPrimary(context), 12f);
         return ripple(content, withAlpha(ink(context), 0x33), null);
     }
 
     public static Drawable ghostButtonBg(Context context) {
-        Drawable content = roundedStroke(context, 0x00000000, 10f, hairline(context), 1f);
-        return ripple(content, withAlpha(accent(context), 0x33), null);
+        Drawable content = roundedStroke(context, 0x00000000, 12f, hairline(context), 1f);
+        return ripple(content, withAlpha(textPrimary(context), 0x1F), null);
     }
 
     public static Drawable inputBg(Context context) {
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[]{android.R.attr.state_focused},
-                roundedStroke(context, ink(context), 10f, accent(context), 1f));
+                roundedStroke(context, ink(context), 12f, accent(context), 1f));
         states.addState(new int[0],
-                roundedStroke(context, ink(context), 10f, hairline(context), 1f));
+                roundedStroke(context, ink(context), 12f, hairline(context), 1f));
         return states;
     }
 

@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ink">#12110F</color>
-    <color name="board">#17160F</color>
-    <color name="surface">#1C1A18</color>
-    <color name="raised">#262421</color>
-    <color name="text_primary">#F1EDE3</color>
-    <color name="text_secondary">#B3AC9E</color>
-    <color name="text_muted">#8F8A7E</color>
-    <color name="accent">#E8501F</color>
-    <color name="accent_ink">#17160F</color>
-    <color name="negative">#F26B6F</color>
-    <color name="hairline">#1AF1EDE3</color>
-    <color name="hairline_strong">#26F1EDE3</color>
-    <color name="primary">#E8501F</color>
-    <color name="on_primary">#17160F</color>
+    <color name="ink">#11100E</color>
+    <color name="board">#1B1916</color>
+    <color name="surface">#24211D</color>
+    <color name="raised">#2F2B26</color>
+    <color name="text_primary">#F4F0E7</color>
+    <color name="text_secondary">#C4BCAD</color>
+    <color name="text_muted">#9C9486</color>
+    <color name="accent">#FF6A35</color>
+    <color name="accent_ink">#1B1916</color>
+    <color name="negative">#FF8080</color>
+    <color name="hairline">#1AF4F0E7</color>
+    <color name="hairline_strong">#26F4F0E7</color>
+    <color name="primary">#FF6A35</color>
+    <color name="on_primary">#1B1916</color>
     <color name="ic_launcher_background">#3DDC84</color>
 </resources>

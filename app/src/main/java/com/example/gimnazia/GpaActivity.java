@@ -64,6 +64,7 @@ public class GpaActivity extends Activity {
     private TextView tvAverage;
     private TextView tvCount;
     private TextView tvRecent;
+    private TextView tvScope;
     private TextView btnClear;
     private LinearLayout historyView;
     private GradeMeterView meterView;
@@ -89,7 +90,7 @@ public class GpaActivity extends Activity {
         root.setBackgroundColor(ThemeManager.ink(this));
 
         ImageButton btnBack = findViewById(R.id.btn_gpa_back);
-        btnBack.setColorFilter(ThemeManager.textSecondary(this));
+        btnBack.setColorFilter(ThemeManager.textPrimary(this));
         btnBack.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -101,14 +102,17 @@ public class GpaActivity extends Activity {
         tvTitle.setTextColor(ThemeManager.textPrimary(this));
 
         TextView tvSubjectLabel = findViewById(R.id.tv_gpa_subject_label);
-        tvSubjectLabel.setTextColor(ThemeManager.textMuted(this));
+        tvSubjectLabel.setTextColor(ThemeManager.textSecondary(this));
         TextView tvPeriodLabel = findViewById(R.id.tv_gpa_period_label);
-        tvPeriodLabel.setTextColor(ThemeManager.textMuted(this));
+        tvPeriodLabel.setTextColor(ThemeManager.textSecondary(this));
 
         buildSelectors();
 
         LinearLayout board = findViewById(R.id.gpa_board);
         board.setBackground(ThemeManager.boardBg(this));
+
+        tvScope = findViewById(R.id.tv_gpa_scope);
+        tvScope.setTextColor(ThemeManager.textSecondary(this));
 
         tvAverage = findViewById(R.id.tv_gpa_average);
         tvAverage.setTextColor(ThemeManager.textPrimary(this));
@@ -155,9 +159,9 @@ public class GpaActivity extends Activity {
 
     private void applyInsets() {
         final View root = findViewById(R.id.gpa_root);
-        final int baseSide = dp(20);
-        final int baseTop = dp(12);
-        final int baseBottom = dp(12);
+        final int baseSide = dp(16);
+        final int baseTop = dp(8);
+        final int baseBottom = dp(16);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             @SuppressWarnings("deprecation")
@@ -177,7 +181,7 @@ public class GpaActivity extends Activity {
         subjectChips.clear();
         for (int i = 0; i < SUBJECTS.length; i++) {
             final String subject = SUBJECTS[i];
-            TextView chip = makeChip(subject, 12);
+            TextView chip = makeChip(subject, 14);
             chip.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -191,7 +195,7 @@ public class GpaActivity extends Activity {
             });
             subjectChips.add(chip);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(36));
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(44));
             if (i < SUBJECTS.length - 1) {
                 lp.rightMargin = dp(8);
             }
@@ -215,7 +219,7 @@ public class GpaActivity extends Activity {
                 }
             });
             periodChips.add(chip);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(36), 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1f);
             if (i < PERIODS.length - 1) {
                 lp.rightMargin = dp(8);
             }
@@ -226,7 +230,7 @@ public class GpaActivity extends Activity {
     private TextView makeChip(String text, int sidePaddingDp) {
         TextView chip = new TextView(this);
         chip.setText(text);
-        chip.setTextSize(13);
+        chip.setTextSize(15);
         chip.setGravity(Gravity.CENTER);
         chip.setIncludeFontPadding(false);
         chip.setSingleLine(true);
@@ -239,7 +243,7 @@ public class GpaActivity extends Activity {
     private void styleChip(TextView chip, boolean selected) {
         chip.setBackground(ThemeManager.chipBg(this, selected));
         chip.setTextColor(selected
-                ? ThemeManager.onAccent(this)
+                ? ThemeManager.textPrimary(this)
                 : ThemeManager.textSecondary(this));
     }
 
@@ -259,7 +263,7 @@ public class GpaActivity extends Activity {
                 boolean isClear = value < 0;
                 TextView key = new TextView(this);
                 key.setText(isClear ? "C" : String.valueOf(value));
-                key.setTextSize(20);
+                key.setTextSize(22);
                 key.setTypeface(Typeface.MONOSPACE);
                 key.setGravity(Gravity.CENTER);
                 key.setIncludeFontPadding(false);
@@ -295,7 +299,7 @@ public class GpaActivity extends Activity {
                     });
                 }
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        0, dp(56), 1f);
+                        0, dp(60), 1f);
                 if (col < 3) {
                     lp.rightMargin = dp(8);
                 }
@@ -316,7 +320,7 @@ public class GpaActivity extends Activity {
         historyView.setVisibility(View.VISIBLE);
         tvRecent.setVisibility(View.GONE);
 
-        int rows = (count + 5) / 6;
+        int rows = (count + 4) / 5;
         for (int row = 0; row < rows; row++) {
             LinearLayout rowView = new LinearLayout(this);
             rowView.setOrientation(LinearLayout.HORIZONTAL);
@@ -324,11 +328,11 @@ public class GpaActivity extends Activity {
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             rowLp.topMargin = dp(8);
-            for (int col = 0; col < 6; col++) {
-                int index = row * 6 + col;
+            for (int col = 0; col < 5; col++) {
+                int index = row * 5 + col;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        0, dp(40), 1f);
-                if (col < 5) {
+                        0, dp(48), 1f);
+                if (col < 4) {
                     lp.rightMargin = dp(8);
                 }
                 if (index < count) {
@@ -336,7 +340,7 @@ public class GpaActivity extends Activity {
                     final int grade = grades.get(index);
                     TextView chip = new TextView(this);
                     chip.setText(String.valueOf(grade));
-                    chip.setTextSize(15);
+                    chip.setTextSize(17);
                     chip.setTypeface(Typeface.MONOSPACE);
                     chip.setGravity(Gravity.CENTER);
                     chip.setIncludeFontPadding(false);
@@ -366,29 +370,30 @@ public class GpaActivity extends Activity {
 
     private Drawable keyBackground() {
         GradientDrawable content = ThemeManager.roundedStroke(this,
-                ThemeManager.surface(this), 12f, ThemeManager.hairline(this), 1f);
-        Drawable mask = ThemeManager.rounded(this, 0xFFFFFFFF, 12f);
+                ThemeManager.surface(this), 14f, ThemeManager.hairline(this), 1f);
+        Drawable mask = ThemeManager.rounded(this, 0xFFFFFFFF, 14f);
         int ripple = ThemeManager.withAlpha(ThemeManager.textPrimary(this), 0x26);
         return new RippleDrawable(ColorStateList.valueOf(ripple), content, mask);
     }
 
     private Drawable clearKeyBackground() {
         GradientDrawable content = ThemeManager.roundedStroke(this,
-                0x00000000, 12f, ThemeManager.hairlineStrong(this), 1f);
-        Drawable mask = ThemeManager.rounded(this, 0xFFFFFFFF, 12f);
+                0x00000000, 14f, ThemeManager.hairlineStrong(this), 1f);
+        Drawable mask = ThemeManager.rounded(this, 0xFFFFFFFF, 14f);
         int ripple = ThemeManager.withAlpha(ThemeManager.accent(this), 0x33);
         return new RippleDrawable(ColorStateList.valueOf(ripple), content, mask);
     }
 
     private Drawable chipBackground() {
         GradientDrawable content = ThemeManager.roundedStroke(this,
-                ThemeManager.surface(this), 10f, ThemeManager.hairline(this), 1f);
-        Drawable mask = ThemeManager.rounded(this, 0xFFFFFFFF, 10f);
+                ThemeManager.surface(this), 12f, ThemeManager.hairline(this), 1f);
+        Drawable mask = ThemeManager.rounded(this, 0xFFFFFFFF, 12f);
         int ripple = ThemeManager.withAlpha(ThemeManager.accent(this), 0x26);
         return new RippleDrawable(ColorStateList.valueOf(ripple), content, mask);
     }
 
     private void render() {
+        tvScope.setText(selectedSubject + " · " + PERIODS[selectedQuarter]);
         for (int i = 0; i < subjectChips.size(); i++) {
             styleChip(subjectChips.get(i), SUBJECTS[i].equals(selectedSubject));
         }

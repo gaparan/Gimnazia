@@ -1,6 +1,6 @@
 {
-  "versionCode": 11,
-  "versionName": "2.0",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-2.0.apk",
-  "notes": "Средний балл теперь ведётся отдельно по предметам и четвертям."
+  "versionCode": 12,
+  "versionName": "2.1",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-2.1.apk",
+  "notes": "Обновлённый интерфейс: крупнее типографика и элементы управления, спокойнее цветовые акценты, аккуратные отступы и карточки."
 }

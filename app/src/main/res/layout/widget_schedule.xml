@@ -17,12 +17,12 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="8dp">
+        android:padding="12dp">
 
     <LinearLayout
         android:id="@+id/widget_header"
         android:layout_width="match_parent"
-        android:layout_height="28dp"
+        android:layout_height="36dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -34,9 +34,8 @@
             android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
             android:text="--:--"
-            android:textColor="#F1EDE3"
-            android:textSize="17dp"
-            android:textStyle="bold" />
+            android:textColor="#F4F0E7"
+            android:textSize="18sp" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -47,16 +46,16 @@
 
             <TextView
                 android:id="@+id/btn_prev"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:clickable="true"
                 android:contentDescription="Предыдущий день"
                 android:focusable="true"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="‹"
-                android:textColor="#B3AC9E"
-                android:textSize="20dp" />
+                android:textColor="#C4BCAD"
+                android:textSize="22sp" />
 
             <TextView
                 android:id="@+id/tv_date"
@@ -69,22 +68,22 @@
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="СЕГОДНЯ"
-                android:textColor="#B3AC9E"
-                android:textSize="9dp" />
+                android:text="Сегодня"
+                android:textColor="#C4BCAD"
+                android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/btn_next"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:clickable="true"
                 android:contentDescription="Следующий день"
                 android:focusable="true"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="›"
-                android:textColor="#B3AC9E"
-                android:textSize="20dp" />
+                android:textColor="#C4BCAD"
+                android:textSize="22sp" />
         </LinearLayout>
 
         <TextView
@@ -96,15 +95,15 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="до звонка 12 мин"
-            android:textColor="#E8501F"
-            android:textSize="9dp" />
+            android:textColor="#FF6A35"
+            android:textSize="11sp" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/widget_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="8dp"
         android:background="#26F1EDE3" />
 
     <LinearLayout
@@ -119,9 +118,9 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginEnd="3dp"
+            android:layout_marginEnd="4dp"
             android:orientation="vertical"
-            android:padding="4dp">
+            android:padding="6dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -133,9 +132,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:includeFontPadding="false"
-                    android:textColor="#F1EDE3"
-                    android:textSize="11dp"
-                    android:textStyle="bold"
+                    android:textColor="#F4F0E7"
+                    android:textSize="12sp"
                     android:text="9А" />
                 <TextView
                     android:id="@+id/tv_status_0"
@@ -143,9 +141,8 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
                     android:includeFontPadding="false"
-                    android:textColor="#E8501F"
-                    android:textSize="8dp"
-                    android:textStyle="bold"
+                    android:textColor="#FF6A35"
+                    android:textSize="10sp"
                     android:text="—" />
             </LinearLayout>
 
@@ -158,9 +155,8 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
-                android:textColor="#F1EDE3"
-                android:textSize="10dp"
-                android:textStyle="bold"
+                android:textColor="#F4F0E7"
+                android:textSize="12sp"
                 android:text="—" />
 
             <TextView
@@ -171,15 +167,15 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
-                android:textColor="#8F8A7E"
-                android:textSize="8dp"
+                android:textColor="#9C9486"
+                android:textSize="10sp"
                 android:text="—" />
 
             <ImageView
                 android:id="@+id/pb_0"
                 android:layout_width="match_parent"
-                android:layout_height="2dp"
-                android:layout_marginTop="2dp"
+                android:layout_height="3dp"
+                android:layout_marginTop="4dp"
                 android:src="@drawable/widget_progress"
                 android:scaleType="fitXY"
                 android:visibility="gone" />
@@ -190,9 +186,9 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="3dp"
+            android:layout_marginStart="4dp"
             android:orientation="vertical"
-            android:padding="4dp">
+            android:padding="6dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -204,9 +200,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:includeFontPadding="false"
-                    android:textColor="#F1EDE3"
-                    android:textSize="11dp"
-                    android:textStyle="bold"
+                    android:textColor="#F4F0E7"
+                    android:textSize="12sp"
                     android:text="9В" />
                 <TextView
                     android:id="@+id/tv_status_1"
@@ -214,9 +209,8 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
                     android:includeFontPadding="false"
-                    android:textColor="#E8501F"
-                    android:textSize="8dp"
-                    android:textStyle="bold"
+                    android:textColor="#FF6A35"
+                    android:textSize="10sp"
                     android:text="—" />
             </LinearLayout>
 
@@ -229,9 +223,8 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
-                android:textColor="#F1EDE3"
-                android:textSize="10dp"
-                android:textStyle="bold"
+                android:textColor="#F4F0E7"
+                android:textSize="12sp"
                 android:text="—" />
 
             <TextView
@@ -242,15 +235,15 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
-                android:textColor="#8F8A7E"
-                android:textSize="8dp"
+                android:textColor="#9C9486"
+                android:textSize="10sp"
                 android:text="—" />
 
             <ImageView
                 android:id="@+id/pb_1"
                 android:layout_width="match_parent"
-                android:layout_height="2dp"
-                android:layout_marginTop="2dp"
+                android:layout_height="3dp"
+                android:layout_marginTop="4dp"
                 android:src="@drawable/widget_progress"
                 android:scaleType="fitXY"
                 android:visibility="gone" />
@@ -261,7 +254,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="3dp"
+        android:layout_marginTop="4dp"
         android:orientation="horizontal">
 
         <LinearLayout
@@ -269,9 +262,9 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginEnd="3dp"
+            android:layout_marginEnd="4dp"
             android:orientation="vertical"
-            android:padding="4dp">
+            android:padding="6dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -283,9 +276,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:includeFontPadding="false"
-                    android:textColor="#F1EDE3"
-                    android:textSize="11dp"
-                    android:textStyle="bold"
+                    android:textColor="#F4F0E7"
+                    android:textSize="12sp"
                     android:text="10Б" />
                 <TextView
                     android:id="@+id/tv_status_2"
@@ -293,9 +285,8 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
                     android:includeFontPadding="false"
-                    android:textColor="#E8501F"
-                    android:textSize="8dp"
-                    android:textStyle="bold"
+                    android:textColor="#FF6A35"
+                    android:textSize="10sp"
                     android:text="—" />
             </LinearLayout>
 
@@ -308,9 +299,8 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
-                android:textColor="#F1EDE3"
-                android:textSize="10dp"
-                android:textStyle="bold"
+                android:textColor="#F4F0E7"
+                android:textSize="12sp"
                 android:text="—" />
 
             <TextView
@@ -321,15 +311,15 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
-                android:textColor="#8F8A7E"
-                android:textSize="8dp"
+                android:textColor="#9C9486"
+                android:textSize="10sp"
                 android:text="—" />
 
             <ImageView
                 android:id="@+id/pb_2"
                 android:layout_width="match_parent"
-                android:layout_height="2dp"
-                android:layout_marginTop="2dp"
+                android:layout_height="3dp"
+                android:layout_marginTop="4dp"
                 android:src="@drawable/widget_progress"
                 android:scaleType="fitXY"
                 android:visibility="gone" />
@@ -340,9 +330,9 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="3dp"
+            android:layout_marginStart="4dp"
             android:orientation="vertical"
-            android:padding="4dp">
+            android:padding="6dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -354,9 +344,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:includeFontPadding="false"
-                    android:textColor="#F1EDE3"
-                    android:textSize="11dp"
-                    android:textStyle="bold"
+                    android:textColor="#F4F0E7"
+                    android:textSize="12sp"
                     android:text="11В" />
                 <TextView
                     android:id="@+id/tv_status_3"
@@ -364,9 +353,8 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
                     android:includeFontPadding="false"
-                    android:textColor="#E8501F"
-                    android:textSize="8dp"
-                    android:textStyle="bold"
+                    android:textColor="#FF6A35"
+                    android:textSize="10sp"
                     android:text="—" />
             </LinearLayout>
 
@@ -379,9 +367,8 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
-                android:textColor="#F1EDE3"
-                android:textSize="10dp"
-                android:textStyle="bold"
+                android:textColor="#F4F0E7"
+                android:textSize="12sp"
                 android:text="—" />
 
             <TextView
@@ -392,15 +379,15 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
-                android:textColor="#8F8A7E"
-                android:textSize="8dp"
+                android:textColor="#9C9486"
+                android:textSize="10sp"
                 android:text="—" />
 
             <ImageView
                 android:id="@+id/pb_3"
                 android:layout_width="match_parent"
-                android:layout_height="2dp"
-                android:layout_marginTop="2dp"
+                android:layout_height="3dp"
+                android:layout_marginTop="4dp"
                 android:src="@drawable/widget_progress"
                 android:scaleType="fitXY"
                 android:visibility="gone" />
