@@ -33,6 +33,7 @@ public class GdzActivity extends Activity {
             "analytics.google.com",
             "adservice.google.com",
             "an.yandex.ru",
+            "ads.yandex.ru",
             "adfox.ru",
             "adfox.yandex.ru",
             "ads.adfox.ru",
@@ -75,27 +76,70 @@ public class GdzActivity extends Activity {
             "connect.facebook.net",
             "adhigh.net",
             "betweendigital.com",
+            "ads.betweendigital.com",
             "adform.net",
             "smartadserver.com",
             "3lift.com",
             "casalemedia.com",
             "sharethrough.com",
             "teads.tv",
-            "yieldmo.com"
+            "yieldmo.com",
+            "adfinity.pro",
+            "molot.adfinity.pro",
+            "cdn.adfinity.pro",
+            "digitalcaramel.com",
+            "cdn.digitalcaramel.com",
+            "metrics.digitalcaramel.com",
+            "acint.net",
+            "ussp.io",
+            "sape.ru",
+            "cdn-rtb.sape.ru",
+            "skcrtxr.com",
+            "kimberlite.io",
+            "bidvol.com",
+            "ssp.bidvol.com",
+            "otm-r.com",
+            "sync.dmp.otm-r.com",
+            "opendsp.ru",
+            "sync.opendsp.ru",
+            "buzzoola.com",
+            "tube.buzzoola.com",
+            "viqeo.tv",
+            "cdn.viqeo.tv",
+            "inplayer.ru",
+            "videoroll.net",
+            "moe.video",
+            "cdn1.moe.video"
     };
 
     private static final String AD_HIDE_JS = "(function(){try{"
             + "window.open=function(){return null;};"
-            + "var css='[id*=\"advert\"],[class*=\"advert\"],"
+            + "var css='.adv,[caramel-id],#fixblock,[id^=\"yandex_rtb\"],"
+            + "[class*=\"advert\"],[class*=\"adslot\"],[class*=\"adsbygoogle\"],"
+            + "ins.adsbygoogle,[data-ad],[data-adsbygoogle],"
             + "[class*=\"banner\"],[id*=\"banner\"],"
-            + "[class*=\"adslot\"],[class*=\"adsbygoogle\"],"
-            + "[data-ad],[data-adsbygoogle],ins.adsbygoogle,"
-            + "iframe[src*=\"ads\"],a[href*=\"an.yandex\"],"
-            + "a[href*=\"adfox\"],a[href*=\"doubleclick\"]"
-            + "{display:none!important;visibility:hidden!important;height:0!important;}';"
-            + "var s=document.createElement('style');s.type='text/css';"
-            + "s.appendChild(document.createTextNode(css));"
-            + "(document.head||document.documentElement).appendChild(s);"
+            + "iframe[src*=\"yandex\"],iframe[src*=\"adfinity\"],iframe[src*=\"caramel\"],"
+            + "a[href*=\"yandex.ru/ads\"],a[href*=\"adfinity\"],a[href*=\"digitalcaramel\"]"
+            + "{display:none!important;visibility:hidden!important;height:0!important;"
+            + "max-height:0!important;overflow:hidden!important;}';"
+            + "var st=document.getElementById('gdz-adblock-css');"
+            + "if(!st){st=document.createElement('style');st.id='gdz-adblock-css';"
+            + "st.type='text/css';st.appendChild(document.createTextNode(css));"
+            + "(document.head||document.documentElement).appendChild(st);}"
+            + "var sel='.adv,[caramel-id],#fixblock,[id^=\"yandex_rtb\"],"
+            + "ins.adsbygoogle,[data-ad],iframe[src*=\"yandex\"],"
+            + "iframe[src*=\"adfinity\"],iframe[src*=\"caramel\"]';"
+            + "var clean=function(){var n=document.querySelectorAll(sel);"
+            + "for(var i=0;i<n.length;i++){try{"
+            + "n[i].style.setProperty('display','none','important');"
+            + "n[i].style.setProperty('visibility','hidden','important');"
+            + "n[i].style.setProperty('height','0','important');"
+            + "}catch(e){}}};"
+            + "clean();"
+            + "if(!window.__gdzAdObs){window.__gdzAdObs=1;"
+            + "var mo=new MutationObserver(function(){clean();});"
+            + "mo.observe(document.documentElement,{childList:true,subtree:true});"
+            + "setInterval(clean,1000);}"
             + "}catch(e){}})();";
 
     private WebView webView;
@@ -171,8 +215,7 @@ public class GdzActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view,
                                                            WebResourceRequest request) {
-                Uri url = request.getUrl();
-                if (url != null && isAdHost(url.getHost())) {
+                if (isAdUrl(request.getUrl())) {
                     return new WebResourceResponse("text/plain", "utf-8",
                             new ByteArrayInputStream(new byte[0]));
                 }
@@ -197,7 +240,13 @@ public class GdzActivity extends Activity {
                     }
                     return true;
                 }
-                return isAdHost(uri.getHost());
+                return isAdUrl(uri);
+            }
+
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                super.onPageCommitVisible(view, url);
+                view.evaluateJavascript(AD_HIDE_JS, null);
             }
 
             @Override
@@ -219,6 +268,28 @@ public class GdzActivity extends Activity {
                 }
             }
         });
+    }
+
+    private boolean isAdUrl(Uri url) {
+        if (url == null) {
+            return false;
+        }
+        String host = url.getHost();
+        if (isAdHost(host)) {
+            return true;
+        }
+        if (host == null) {
+            return false;
+        }
+        String h = host.toLowerCase(Locale.US);
+        String path = url.getPath();
+        if (path != null && (h.equals("yandex.ru") || h.endsWith(".yandex.ru"))) {
+            String p = path.toLowerCase(Locale.US);
+            if (p.startsWith("/ads/") || p.equals("/ads")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isAdHost(String host) {
