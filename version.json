@@ -1,6 +1,6 @@
 {
-  "versionCode": 14,
-  "versionName": "2.3",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-2.3.apk",
-  "notes": "Полноэкранные настройки в стиле iOS: для всех пользователей доступны разделы учёбы и системы, а администратору открываются дополнительные функции управления."
+  "versionCode": 15,
+  "versionName": "2.4",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-2.4.apk",
+  "notes": "В настройках появилась кнопка «Добавить на рабочий стол»: виджет расписания или ярлык приложения, с подсказкой для лаунчеров без поддержки автоматического добавления."
 }

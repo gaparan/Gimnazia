@@ -29,6 +29,8 @@ public class IosSettingsScreen {
 
         void onOpenNotifications();
 
+        void onAddToHome();
+
         void onOpenUpdates();
 
         void onOpenTheme();
@@ -164,6 +166,15 @@ public class IosSettingsScreen {
                     @Override
                     public void run() {
                         listener.onOpenNotifications();
+                    }
+                });
+        addDivider(system);
+        addRow(system, R.drawable.ic_settings_home, IOS_BLUE,
+                "Добавить на рабочий стол", "Виджет", false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        listener.onAddToHome();
                     }
                 });
         addDivider(system);

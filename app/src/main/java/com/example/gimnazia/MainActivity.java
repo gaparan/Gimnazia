@@ -3,14 +3,19 @@ package com.example.gimnazia;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
+import android.appwidget.AppWidgetManager;
 import android.content.ClipData;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -859,6 +864,11 @@ public class MainActivity extends Activity {
                     }
 
                     @Override
+                    public void onAddToHome() {
+                        addToHomeScreen();
+                    }
+
+                    @Override
                     public void onOpenUpdates() {
                         showAboutDialog();
                     }
@@ -933,6 +943,59 @@ public class MainActivity extends Activity {
                         Toast.LENGTH_SHORT).show();
             }
         }
+    }
+
+    private void addToHomeScreen() {
+        try {
+            ComponentName provider = new ComponentName(this, ScheduleWidgetProvider.class);
+            AppWidgetManager widgetManager = AppWidgetManager.getInstance(this);
+            if (widgetManager != null && widgetManager.isRequestPinAppWidgetSupported()) {
+                boolean requested = widgetManager.requestPinAppWidget(provider, null, null);
+                if (requested) {
+                    Toast.makeText(this, "Подтвердите добавление на рабочем столе",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            ShortcutManager shortcutManager =
+                    (ShortcutManager) getSystemService(SHORTCUT_SERVICE);
+            if (shortcutManager != null && shortcutManager.isRequestPinShortcutSupported()) {
+                Intent launch = new Intent(this, MainActivity.class)
+                        .setAction(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_LAUNCHER);
+                ShortcutInfo shortcut = new ShortcutInfo.Builder(this, "gimnazia_main")
+                        .setShortLabel("Gimnazia")
+                        .setLongLabel("Gimnazia — расписание")
+                        .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+                        .setIntent(launch)
+                        .build();
+                if (shortcutManager.requestPinShortcut(shortcut, null)) {
+                    Toast.makeText(this, "Подтвердите добавление на рабочем столе",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        showAddToHomeHelp();
+    }
+
+    private void showAddToHomeHelp() {
+        View content = styledContent(R.layout.dialog_home_help);
+        final Dialog dialog = new Dialog(this);
+        dialog.setContentView(content);
+        styleDialog(dialog);
+        content.findViewById(R.id.btn_home_ok).setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dialog.dismiss();
+                    }
+                });
+        dialog.show();
     }
 
     @Override
