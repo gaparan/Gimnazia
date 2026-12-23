@@ -13,6 +13,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -213,8 +214,19 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         int[] metaIds = {R.id.tv_meta_0, R.id.tv_meta_1, R.id.tv_meta_2, R.id.tv_meta_3};
         int[] pbIds = {R.id.pb_0, R.id.pb_1, R.id.pb_2, R.id.pb_3};
 
+        int stateCount = states.size();
+        boolean twoRows = stateCount > 2;
+        rv.setViewVisibility(R.id.widget_row_top, View.VISIBLE);
+        rv.setViewVisibility(R.id.widget_row_bottom,
+                twoRows ? View.VISIBLE : View.GONE);
+
+        float clsSize = stateCount == 1 ? 15f : (stateCount == 2 ? 14f : 12f);
+        float statusSize = stateCount == 1 ? 12f : (stateCount == 2 ? 11f : 10f);
+        float subjSize = stateCount == 1 ? 17f : (stateCount == 2 ? 15f : 12f);
+        float metaSize = stateCount == 1 ? 12f : (stateCount == 2 ? 11f : 10f);
+
         for (int i = 0; i < clsIds.length; i++) {
-            if (i >= states.size()) {
+            if (i >= stateCount) {
                 rv.setViewVisibility(cellIds[i], View.GONE);
                 continue;
             }
@@ -224,6 +236,10 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             rv.setTextViewText(stIds[i], st.status);
             rv.setTextViewText(subjIds[i], st.subject);
             rv.setTextViewText(metaIds[i], st.meta);
+            rv.setTextViewTextSize(clsIds[i], TypedValue.COMPLEX_UNIT_SP, clsSize);
+            rv.setTextViewTextSize(stIds[i], TypedValue.COMPLEX_UNIT_SP, statusSize);
+            rv.setTextViewTextSize(subjIds[i], TypedValue.COMPLEX_UNIT_SP, subjSize);
+            rv.setTextViewTextSize(metaIds[i], TypedValue.COMPLEX_UNIT_SP, metaSize);
             rv.setTextColor(clsIds[i], primary);
             rv.setTextColor(stIds[i], statusColor(st.status, accent, secondary, muted));
             rv.setTextColor(subjIds[i], primary);

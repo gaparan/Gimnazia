@@ -1,6 +1,6 @@
 {
-  "versionCode": 16,
-  "versionName": "2.5",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-2.5.apk",
-  "notes": "В настройках появился раздел «Мои классы»: можно скрывать стандартные классы, создавать свои классы и заполнять для них расписание уроков. Свои классы работают в основном экране и виджете и хранятся только на телефоне."
+  "versionCode": 17,
+  "versionName": "2.6",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-2.6.apk",
+  "notes": "Виджет стал полноразмерным при одном или двух выбранных классах: карточки занимают всю высоту и ширину, а текст увеличивается."
 }
