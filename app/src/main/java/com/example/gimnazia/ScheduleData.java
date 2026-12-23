@@ -49,6 +49,13 @@ public class ScheduleData {
   public static final String[] CLASSES = { "9А", "9В", "10Б", "11В" };
   public static final String[] DAYS = { "Пн", "Вт", "Ср", "Чт", "Пт" };
 
+  public static final int ADD_OK = 0;
+  public static final int ADD_EMPTY = 1;
+  public static final int ADD_EXISTS = 2;
+  public static final int ADD_TOO_LONG = 3;
+  public static final int ADD_LIMIT = 4;
+  public static final int MAX_CUSTOM = 8;
+
   private static final TimeZone TZ = TimeZone.getTimeZone("Europe/Minsk");
 
   private static final int[][] BELLS_STD = { { 480, 525 }, { 540, 585 }, { 600, 645 }, { 660, 705 },
@@ -59,8 +66,12 @@ public class ScheduleData {
 
   private static final String PREFS = "gimnazia_schedule";
   private static final String KEY = "schedule_v1";
+  private static final String CUSTOM_KEY = "custom_v1";
+  private static final String HIDDEN_KEY = "hidden_standard_v1";
 
   private static final Map<String, Map<String, List<Lesson>>> DATA = new LinkedHashMap<>();
+  private static final Map<String, Map<String, List<Lesson>>> CUSTOM = new LinkedHashMap<>();
+  private static final List<String> HIDDEN = new ArrayList<>();
   private static boolean loaded = false;
 
   private static Map<String, Map<String, List<Lesson>>> buildDefaults() {
@@ -180,9 +191,9 @@ public class ScheduleData {
     Map<String, Map<String, List<Lesson>>> defaults = buildDefaults();
     Map<String, Map<String, List<Lesson>>> parsed = new LinkedHashMap<>();
     boolean parsedOk = false;
+    SharedPreferences sp = context.getApplicationContext().getSharedPreferences(PREFS,
+        Context.MODE_PRIVATE);
     try {
-      SharedPreferences sp = context.getApplicationContext().getSharedPreferences(PREFS,
-          Context.MODE_PRIVATE);
       String raw = sp.getString(KEY, null);
       if (raw != null) {
         JSONObject root = new JSONObject(raw);
@@ -213,6 +224,51 @@ public class ScheduleData {
     }
     DATA.clear();
     DATA.putAll(parsedOk ? parsed : defaults);
+
+    CUSTOM.clear();
+    HIDDEN.clear();
+    try {
+      String rawCustom = sp.getString(CUSTOM_KEY, null);
+      if (rawCustom != null) {
+        JSONObject root = new JSONObject(rawCustom);
+        java.util.Iterator<String> keys = root.keys();
+        while (keys.hasNext()) {
+          String cls = keys.next();
+          JSONObject clsObj = root.optJSONObject(cls);
+          if (clsObj == null)
+            continue;
+          Map<String, List<Lesson>> dayMap = new LinkedHashMap<>();
+          for (String day : DAYS) {
+            JSONArray arr = clsObj.optJSONArray(day);
+            List<Lesson> list = new ArrayList<>();
+            if (arr != null) {
+              for (int i = 0; i < arr.length() && i < 7; i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null)
+                  continue;
+                String subject = o.optString("s", "");
+                if (!subject.isEmpty()) {
+                  list.add(new Lesson(subject, o.optString("r", "—")));
+                }
+              }
+            }
+            dayMap.put(day, list);
+          }
+          CUSTOM.put(cls, dayMap);
+        }
+      }
+    } catch (Exception ignored) {
+    }
+    try {
+      JSONArray hidden = new JSONArray(sp.getString(HIDDEN_KEY, "[]"));
+      for (int i = 0; i < hidden.length(); i++) {
+        String cls = hidden.optString(i, "");
+        if (isStandardName(cls) && !HIDDEN.contains(cls)) {
+          HIDDEN.add(cls);
+        }
+      }
+    } catch (Exception ignored) {
+    }
     loaded = true;
   }
 
@@ -250,12 +306,193 @@ public class ScheduleData {
     }
   }
 
+  private static synchronized JSONObject buildCustomJson() {
+    JSONObject root = new JSONObject();
+    try {
+      for (Map.Entry<String, Map<String, List<Lesson>>> entry : CUSTOM.entrySet()) {
+        JSONObject clsObj = new JSONObject();
+        Map<String, List<Lesson>> dayMap = entry.getValue();
+        for (String day : DAYS) {
+          List<Lesson> list = dayMap == null ? null : dayMap.get(day);
+          JSONArray arr = new JSONArray();
+          if (list != null) {
+            for (Lesson lesson : list) {
+              JSONObject o = new JSONObject();
+              o.put("s", lesson.subject);
+              o.put("r", lesson.room);
+              arr.put(o);
+            }
+          }
+          clsObj.put(day, arr);
+        }
+        root.put(entry.getKey(), clsObj);
+      }
+    } catch (Exception ignored) {
+    }
+    return root;
+  }
+
+  private static synchronized void persistCustom(Context context) {
+    try {
+      context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+          .putString(CUSTOM_KEY, buildCustomJson().toString()).apply();
+    } catch (Exception ignored) {
+    }
+  }
+
+  private static synchronized void persistHidden(Context context) {
+    try {
+      JSONArray arr = new JSONArray();
+      for (String cls : HIDDEN) {
+        arr.put(cls);
+      }
+      context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+          .putString(HIDDEN_KEY, arr.toString()).apply();
+    } catch (Exception ignored) {
+    }
+  }
+
+  private static boolean isStandardName(String cls) {
+    if (cls == null)
+      return false;
+    for (String standard : CLASSES) {
+      if (standard.equals(cls))
+        return true;
+    }
+    return false;
+  }
+
+  private static Map<String, List<Lesson>> classMap(String cls) {
+    Map<String, List<Lesson>> dayMap = DATA.get(cls);
+    if (dayMap == null) {
+      dayMap = CUSTOM.get(cls);
+    }
+    return dayMap;
+  }
+
+  public static synchronized List<String> getVisibleClasses(Context context) {
+    ensureLoaded(context);
+    List<String> result = new ArrayList<>();
+    for (String cls : CLASSES) {
+      if (!HIDDEN.contains(cls)) {
+        result.add(cls);
+      }
+    }
+    result.addAll(CUSTOM.keySet());
+    if (result.isEmpty()) {
+      result.add(CLASSES[0]);
+    }
+    return result;
+  }
+
+  public static synchronized List<String> getAllClasses(Context context) {
+    ensureLoaded(context);
+    List<String> result = new ArrayList<>(Arrays.asList(CLASSES));
+    result.addAll(CUSTOM.keySet());
+    return result;
+  }
+
+  public static synchronized List<String> getCustomClasses(Context context) {
+    ensureLoaded(context);
+    return new ArrayList<>(CUSTOM.keySet());
+  }
+
+  public static synchronized boolean isCustomClass(Context context, String cls) {
+    ensureLoaded(context);
+    return cls != null && CUSTOM.containsKey(cls);
+  }
+
+  public static synchronized boolean isStandardHidden(Context context, String cls) {
+    ensureLoaded(context);
+    return HIDDEN.contains(cls);
+  }
+
+  public static synchronized boolean setStandardHidden(Context context, String cls,
+      boolean hidden) {
+    ensureLoaded(context);
+    if (!isStandardName(cls)) {
+      return false;
+    }
+    if (hidden) {
+      int visible = CUSTOM.size();
+      for (String standard : CLASSES) {
+        if (!HIDDEN.contains(standard)) {
+          visible++;
+        }
+      }
+      if (visible <= 1) {
+        return false;
+      }
+      if (!HIDDEN.contains(cls)) {
+        HIDDEN.add(cls);
+        persistHidden(context);
+      }
+    } else if (HIDDEN.remove(cls)) {
+      persistHidden(context);
+    }
+    return true;
+  }
+
+  public static synchronized int addCustomClass(Context context, String rawName) {
+    ensureLoaded(context);
+    String name = rawName == null ? "" : rawName.trim().replaceAll("\\s+", " ");
+    if (name.isEmpty()) {
+      return ADD_EMPTY;
+    }
+    if (name.length() > 18) {
+      return ADD_TOO_LONG;
+    }
+    if (CUSTOM.size() >= MAX_CUSTOM) {
+      return ADD_LIMIT;
+    }
+    for (String standard : CLASSES) {
+      if (standard.equalsIgnoreCase(name)) {
+        return ADD_EXISTS;
+      }
+    }
+    for (String custom : CUSTOM.keySet()) {
+      if (custom.equalsIgnoreCase(name)) {
+        return ADD_EXISTS;
+      }
+    }
+    Map<String, List<Lesson>> dayMap = new LinkedHashMap<>();
+    for (String day : DAYS) {
+      dayMap.put(day, new ArrayList<Lesson>());
+    }
+    CUSTOM.put(name, dayMap);
+    persistCustom(context);
+    return ADD_OK;
+  }
+
+  public static synchronized boolean removeCustomClass(Context context, String cls) {
+    ensureLoaded(context);
+    if (cls == null || CUSTOM.remove(cls) == null) {
+      return false;
+    }
+    if (CUSTOM.isEmpty()) {
+      boolean anyStandard = false;
+      for (String standard : CLASSES) {
+        if (!HIDDEN.contains(standard)) {
+          anyStandard = true;
+          break;
+        }
+      }
+      if (!anyStandard) {
+        HIDDEN.remove(CLASSES[0]);
+        persistHidden(context);
+      }
+    }
+    persistCustom(context);
+    return true;
+  }
+
   public static synchronized JSONObject toJson(Context context) {
     ensureLoaded(context);
     return buildJson();
   }
 
   public static synchronized void importJson(Context context, JSONObject source) {
+    ensureLoaded(context);
     Map<String, Map<String, List<Lesson>>> defaults = buildDefaults();
     Map<String, Map<String, List<Lesson>>> parsed = new LinkedHashMap<>();
     JSONObject root = source == null ? new JSONObject() : source;
@@ -294,7 +531,7 @@ public class ScheduleData {
 
   public static synchronized List<Lesson> getLessons(Context context, String cls, String day) {
     ensureLoaded(context);
-    Map<String, List<Lesson>> dayMap = DATA.get(cls);
+    Map<String, List<Lesson>> dayMap = classMap(cls);
     List<Lesson> list = dayMap == null ? null : dayMap.get(day);
     return list == null ? new ArrayList<Lesson>() : new ArrayList<>(list);
   }
@@ -303,10 +540,19 @@ public class ScheduleData {
       List<Lesson> lessons) {
     ensureLoaded(context);
     Map<String, List<Lesson>> dayMap = DATA.get(cls);
+    boolean custom = false;
+    if (dayMap == null) {
+      dayMap = CUSTOM.get(cls);
+      custom = true;
+    }
     if (dayMap == null || !dayMap.containsKey(day))
       return;
     dayMap.put(day, new ArrayList<>(lessons.subList(0, Math.min(7, lessons.size()))));
-    persist(context);
+    if (custom) {
+      persistCustom(context);
+    } else {
+      persist(context);
+    }
   }
 
   public static synchronized void reset(Context context) {
@@ -378,15 +624,14 @@ public class ScheduleData {
 
     List<ClassState> result = new ArrayList<>();
 
-    for (Map.Entry<String, Map<String, List<Lesson>>> entry : DATA.entrySet()) {
-      String cls = entry.getKey();
-
+    for (String cls : getVisibleClasses(context)) {
       if (today == null) {
         result.add(new ClassState(cls, "ВЫХОДНОЙ", "Уроков нет", "Пн · 08:00", 0, false));
         continue;
       }
 
-      List<Lesson> lessons = entry.getValue().get(today);
+      Map<String, List<Lesson>> dayMap = classMap(cls);
+      List<Lesson> lessons = dayMap == null ? null : dayMap.get(today);
       if (lessons == null)
         lessons = new ArrayList<>();
       int[][] bells = bellsFor(today);

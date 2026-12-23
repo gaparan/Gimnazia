@@ -21,6 +21,8 @@ public class IosSettingsScreen {
     public interface Listener {
         void onOpenSchedule();
 
+        void onOpenClasses();
+
         void onOpenGdz();
 
         void onOpenGpa();
@@ -129,6 +131,15 @@ public class IosSettingsScreen {
                     @Override
                     public void run() {
                         listener.onOpenSchedule();
+                    }
+                });
+        addDivider(study);
+        addRow(study, R.drawable.ic_settings_group, IOS_GREEN,
+                "Мои классы", null, false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        listener.onOpenClasses();
                     }
                 });
         addDivider(study);

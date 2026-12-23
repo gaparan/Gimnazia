@@ -263,9 +263,10 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
     private static List<ScheduleData.ClassState> buildStates(Context context, Calendar viewCal,
                                                               int offset) {
         List<ScheduleData.ClassState> result = new ArrayList<>();
+        List<String> visibleClasses = ScheduleData.getVisibleClasses(context);
         if (offset == 0) {
             List<ScheduleData.ClassState> today = ScheduleData.getStates(context);
-            for (String cls : ScheduleData.CLASSES) {
+            for (String cls : visibleClasses) {
                 ScheduleData.ClassState found = null;
                 for (ScheduleData.ClassState state : today) {
                     if (state.cls.equals(cls)) {
@@ -281,7 +282,7 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         }
 
         String day = ScheduleData.dayKeyFor(viewCal);
-        for (String cls : ScheduleData.CLASSES) {
+        for (String cls : visibleClasses) {
             if (day == null) {
                 result.add(new ScheduleData.ClassState(cls, "ВЫХОДНОЙ",
                         "Уроков нет", "", 0, false));

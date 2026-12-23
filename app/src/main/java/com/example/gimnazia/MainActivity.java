@@ -92,6 +92,7 @@ public class MainActivity extends Activity {
     private Dialog themeDialog;
     private Dialog broadcastDialog;
     private View settingsView;
+    private View classesView;
     private boolean notificationPermissionRequested;
 
     private boolean isAdmin;
@@ -138,6 +139,7 @@ public class MainActivity extends Activity {
         medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
         viewDate = ScheduleData.now();
         isAdmin = SupabaseClient.isAdmin(this);
+        selectedClass = sharedPrefs().getString("selected_class", ScheduleData.CLASSES[0]);
 
         applyInsets();
 
@@ -317,7 +319,23 @@ public class MainActivity extends Activity {
         btnReset.setTextColor(ThemeManager.textSecondary(this));
     }
 
+    private void ensureSelectedClass() {
+        List<String> visible = ScheduleData.getVisibleClasses(this);
+        if (!visible.contains(selectedClass)) {
+            selectedClass = visible.isEmpty() ? ScheduleData.CLASSES[0] : visible.get(0);
+        }
+    }
+
+    private boolean canEditSelectedClass() {
+        return isAdmin || ScheduleData.isCustomClass(this, selectedClass);
+    }
+
+    private void saveSelectedClass() {
+        sharedPrefs().edit().putString("selected_class", selectedClass).apply();
+    }
+
     private void render() {
+        ensureSelectedClass();
         applyMainTheme();
         renderClassBar();
         renderDayHeader();
@@ -328,8 +346,9 @@ public class MainActivity extends Activity {
 
     private void renderClassBar() {
         classBar.removeAllViews();
-        for (int i = 0; i < ScheduleData.CLASSES.length; i++) {
-            final String cls = ScheduleData.CLASSES[i];
+        List<String> classes = ScheduleData.getVisibleClasses(this);
+        for (int i = 0; i < classes.size(); i++) {
+            final String cls = classes.get(i);
             boolean selected = cls.equals(selectedClass);
             TextView chip = new TextView(this);
             chip.setText(cls);
@@ -337,12 +356,15 @@ public class MainActivity extends Activity {
             chip.setTypeface(medium);
             chip.setGravity(Gravity.CENTER);
             chip.setIncludeFontPadding(false);
+            chip.setMinWidth(dp(76));
+            chip.setPadding(dp(14), 0, dp(14), 0);
             chip.setBackground(ThemeManager.chipBg(this, selected));
             chip.setTextColor(selected
                     ? ThemeManager.textPrimary(this) : ThemeManager.textSecondary(this));
             chip.setClickable(true);
             chip.setFocusable(true);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(44));
             if (i > 0) {
                 lp.setMarginStart(dp(8));
             }
@@ -351,6 +373,7 @@ public class MainActivity extends Activity {
                 @Override
                 public void onClick(View v) {
                     selectedClass = cls;
+                    saveSelectedClass();
                     render();
                 }
             });
@@ -512,8 +535,9 @@ public class MainActivity extends Activity {
             tvRoom.setTextColor(ThemeManager.textMuted(this));
             tvNow.setTextColor(ThemeManager.accent(this));
             ivProgress.setColorFilter(ThemeManager.accent(this));
-            row.setClickable(isAdmin);
-            row.setFocusable(isAdmin);
+            boolean editable = canEditSelectedClass();
+            row.setClickable(editable);
+            row.setFocusable(editable);
             tvNow.setVisibility(isCurrent ? View.VISIBLE : View.GONE);
             if (isCurrent) {
                 ivProgress.setVisibility(View.VISIBLE);
@@ -523,7 +547,7 @@ public class MainActivity extends Activity {
                 ivProgress.setImageLevel(0);
             }
 
-            if (isAdmin) {
+            if (editable) {
                 row.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -540,7 +564,8 @@ public class MainActivity extends Activity {
 
     private void addEmptyCard() {
         TextView tv = new TextView(this);
-        tv.setText(isAdmin ? "Нажмите «Добавить урок»" : "На этот день уроков нет");
+        tv.setText(canEditSelectedClass()
+                ? "Нажмите «Добавить урок»" : "На этот день уроков нет");
         tv.setTextSize(15);
         tv.setTextColor(ThemeManager.textMuted(this));
         tv.setBackground(ThemeManager.rowBg(this, false));
@@ -550,9 +575,11 @@ public class MainActivity extends Activity {
     }
 
     private void updateActionButtons() {
-        btnReset.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
-        btnAdd.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
-        if (!isAdmin) {
+        boolean custom = ScheduleData.isCustomClass(this, selectedClass);
+        boolean editable = canEditSelectedClass();
+        btnReset.setVisibility(isAdmin && !custom ? View.VISIBLE : View.GONE);
+        btnAdd.setVisibility(editable ? View.VISIBLE : View.GONE);
+        if (!editable) {
             btnAdd.setEnabled(false);
             btnAdd.setClickable(false);
             return;
@@ -844,6 +871,11 @@ public class MainActivity extends Activity {
                     }
 
                     @Override
+                    public void onOpenClasses() {
+                        showClasses();
+                    }
+
+                    @Override
                     public void onOpenGdz() {
                         startActivity(new Intent(MainActivity.this, GdzActivity.class));
                     }
@@ -918,6 +950,49 @@ public class MainActivity extends Activity {
             ((ViewGroup) parent).removeView(settingsView);
         }
         settingsView = null;
+    }
+
+    private void showClasses() {
+        if (classesView != null) {
+            return;
+        }
+        classesView = new IosClassesScreen(this, new IosClassesScreen.Listener() {
+            @Override
+            public void onBack() {
+                hideClasses();
+            }
+
+            @Override
+            public void onClassesChanged() {
+                render();
+                ScheduleWidgetProvider.updateAll(MainActivity.this);
+                ScheduleWidgetProvider.scheduleNext(MainActivity.this);
+            }
+
+            @Override
+            public void onOpenClass(String cls) {
+                hideClasses();
+                hideSettings();
+                selectedClass = cls;
+                saveSelectedClass();
+                render();
+            }
+        }).getView();
+        ViewGroup content = findViewById(android.R.id.content);
+        content.addView(classesView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void hideClasses() {
+        if (classesView == null) {
+            return;
+        }
+        ViewParent parent = classesView.getParent();
+        if (parent instanceof ViewGroup) {
+            ((ViewGroup) parent).removeView(classesView);
+        }
+        classesView = null;
     }
 
     private void refreshSettingsIfOpen() {
@@ -1000,6 +1075,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (classesView != null) {
+            hideClasses();
+            return;
+        }
         if (settingsView != null) {
             hideSettings();
             return;
@@ -1424,7 +1503,7 @@ public class MainActivity extends Activity {
     }
 
     private void showEditDialog(final int index) {
-        if (!isAdmin) {
+        if (!canEditSelectedClass()) {
             return;
         }
         final String day = currentDayKey();
@@ -1518,7 +1597,9 @@ public class MainActivity extends Activity {
         render();
         ScheduleWidgetProvider.updateAll(this);
         ScheduleWidgetProvider.scheduleNext(this);
-        saveScheduleToServer();
+        if (!ScheduleData.isCustomClass(this, selectedClass)) {
+            saveScheduleToServer();
+        }
     }
 
     private void showResetDialog() {
