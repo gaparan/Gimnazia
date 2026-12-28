@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
+import android.os.Build;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -189,6 +190,11 @@ public class FloatingBrowserView extends LinearLayout {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            settings.setAlgorithmicDarkeningAllowed(false);
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            settings.setForceDark(WebSettings.FORCE_DARK_OFF);
+        }
 
         view.setWebViewClient(new WebViewClient() {
             @Override
@@ -211,11 +217,18 @@ public class FloatingBrowserView extends LinearLayout {
             }
 
             @Override
+            public void onPageCommitVisible(WebView v, String url) {
+                super.onPageCommitVisible(v, url);
+                v.evaluateJavascript(GdzActivity.DARK_CSS_JS, null);
+            }
+
+            @Override
             public void onPageFinished(WebView v, String url) {
                 progressBar.setVisibility(View.GONE);
                 if (url != null && !"about:blank".equals(url)) {
                     addressView.setText(url);
                 }
+                v.evaluateJavascript(GdzActivity.DARK_CSS_JS, null);
             }
 
             @Override

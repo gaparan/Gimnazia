@@ -23,7 +23,7 @@ import java.util.Locale;
 
 public class GdzActivity extends Activity {
 
-    private static final String GDZ_URL = "https://resheba.top/gdz/11-klass";
+    static final String GDZ_URL = "https://resheba.top/gdz/11-klass";
 
     private static final String[] AD_HOSTS = {
             "doubleclick.net",
@@ -113,7 +113,7 @@ public class GdzActivity extends Activity {
             "cdn1.moe.video"
     };
 
-    private static final String AD_HIDE_JS = "(function(){try{"
+    static final String AD_HIDE_JS = "(function(){try{"
             + "window.open=function(){return null;};"
             + "var css='.adv,[caramel-id],#fixblock,[id^=\"yandex_rtb\"],"
             + "[class*=\"advert\"],[class*=\"adslot\"],[class*=\"adsbygoogle\"],"
@@ -143,7 +143,7 @@ public class GdzActivity extends Activity {
             + "setInterval(clean,1000);}"
             + "}catch(e){}})();";
 
-    private static final String DARK_CSS_JS = "(function(){try{"
+    static final String DARK_CSS_JS = "(function(){try{"
             + "if(window.__gdzDark)return;window.__gdzDark=1;"
             + "var css='html{background:#fff!important;"
             + "filter:invert(0.93) hue-rotate(180deg)!important;}"
@@ -294,7 +294,7 @@ public class GdzActivity extends Activity {
         });
     }
 
-    private boolean isAdUrl(Uri url) {
+    static boolean isAdUrl(Uri url) {
         if (url == null) {
             return false;
         }
@@ -316,7 +316,7 @@ public class GdzActivity extends Activity {
         return false;
     }
 
-    private boolean isAdHost(String host) {
+    static boolean isAdHost(String host) {
         if (host == null || host.isEmpty()) {
             return false;
         }

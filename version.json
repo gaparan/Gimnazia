@@ -1,6 +1,6 @@
 {
-  "versionCode": 18,
-  "versionName": "2.7",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-2.7.apk",
-  "notes": "Добавлено плавающее окно поверх других приложений: калькулятор и браузер, изменение размера, сворачивание и закрытие."
+  "versionCode": 19,
+  "versionName": "2.8",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-2.8.apk",
+  "notes": "Плавающее окно: тёмная тема браузера; секрет 1337 + = открывает вкладку ГДЗ без рекламы в тёмном оформлении."
 }

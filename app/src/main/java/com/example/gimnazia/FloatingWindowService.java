@@ -53,8 +53,10 @@ public class FloatingWindowService extends Service {
     private TextView collapseButton;
     private TextView tabCalculator;
     private TextView tabBrowser;
+    private TextView tabGdz;
     private FloatingCalculatorView calculatorView;
     private FloatingBrowserView browserView;
+    private FloatingGdzView gdzView;
 
     private boolean viewAdded;
     private boolean collapsed;
@@ -439,17 +441,29 @@ public class FloatingWindowService extends Service {
         if (tab == 0) {
             if (calculatorView == null) {
                 calculatorView = new FloatingCalculatorView(this);
+                calculatorView.setSecretListener(new FloatingCalculatorView.SecretListener() {
+                    @Override
+                    public void onSecretGdz() {
+                        showGdzTab();
+                    }
+                });
             }
             if (browserView != null) {
                 browserView.onHidden();
+            }
+            if (gdzView != null) {
+                gdzView.onHidden();
             }
             body.removeAllViews();
             body.addView(calculatorView, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT));
-        } else {
+        } else if (tab == 1) {
             if (browserView == null) {
                 browserView = new FloatingBrowserView(this);
+            }
+            if (gdzView != null) {
+                gdzView.onHidden();
             }
             body.removeAllViews();
             body.addView(browserView, new FrameLayout.LayoutParams(
@@ -458,9 +472,47 @@ public class FloatingWindowService extends Service {
             if (!collapsed) {
                 browserView.onShown();
             }
+        } else {
+            if (gdzView == null) {
+                gdzView = new FloatingGdzView(this);
+            }
+            if (browserView != null) {
+                browserView.onHidden();
+            }
+            body.removeAllViews();
+            body.addView(gdzView, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT));
+            if (!collapsed) {
+                gdzView.onShown();
+            }
         }
         styleTab(tabCalculator, tab == 0);
         styleTab(tabBrowser, tab == 1);
+        if (tabGdz != null) {
+            styleTab(tabGdz, tab == 2);
+        }
+    }
+
+    private void showGdzTab() {
+        if (tabGdz == null) {
+            tabGdz = makeTab(this, "ГДЗ");
+            tabGdz.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    setTab(2);
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, dp(36), 1f);
+            lp.leftMargin = dp(3);
+            lp.rightMargin = dp(3);
+            tabsRow.addView(tabGdz, lp);
+        }
+        if (collapsed) {
+            toggleCollapse();
+        }
+        setTab(2);
     }
 
     private void styleTab(TextView tab, boolean selected) {
@@ -491,6 +543,8 @@ public class FloatingWindowService extends Service {
             collapseButton.setContentDescription("Свернуть окно");
             if (currentTab == 1 && browserView != null) {
                 browserView.onShown();
+            } else if (currentTab == 2 && gdzView != null) {
+                gdzView.onShown();
             }
         } else {
             if (currentTab == 0 && calculatorView != null) {
@@ -498,6 +552,9 @@ public class FloatingWindowService extends Service {
             }
             if (browserView != null) {
                 browserView.onHidden();
+            }
+            if (gdzView != null) {
+                gdzView.onHidden();
             }
             expandedHeight = windowParams.height;
             collapsed = true;
@@ -580,6 +637,10 @@ public class FloatingWindowService extends Service {
             browserView.destroyView();
             browserView = null;
         }
+        if (gdzView != null) {
+            gdzView.destroyView();
+            gdzView = null;
+        }
         if (viewAdded && rootView != null && windowManager != null) {
             try {
                 windowManager.removeView(rootView);
@@ -597,6 +658,10 @@ public class FloatingWindowService extends Service {
         if (browserView != null) {
             browserView.destroyView();
             browserView = null;
+        }
+        if (gdzView != null) {
+            gdzView.destroyView();
+            gdzView = null;
         }
         if (viewAdded && rootView != null && windowManager != null) {
             try {

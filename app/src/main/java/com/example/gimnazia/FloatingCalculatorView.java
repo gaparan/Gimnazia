@@ -17,6 +17,10 @@ import java.util.Locale;
 
 public class FloatingCalculatorView extends LinearLayout {
 
+    public interface SecretListener {
+        void onSecretGdz();
+    }
+
     private final TextView expressionView;
     private final TextView resultView;
 
@@ -27,6 +31,7 @@ public class FloatingCalculatorView extends LinearLayout {
     private boolean startNew = true;
     private boolean justEvaluated = false;
     private boolean error = false;
+    private SecretListener secretListener;
 
     public FloatingCalculatorView(Context context) {
         super(context);
@@ -126,6 +131,10 @@ public class FloatingCalculatorView extends LinearLayout {
                 LayoutParams.MATCH_PARENT, 0, 1f));
 
         updateDisplay();
+    }
+
+    public void setSecretListener(SecretListener listener) {
+        secretListener = listener;
     }
 
     private TextView makeButton(Context context, String label, int bgColor, int fgColor) {
@@ -281,6 +290,9 @@ public class FloatingCalculatorView extends LinearLayout {
             expression = "";
             justEvaluated = true;
             startNew = true;
+            if ("1337".equals(display) && secretListener != null) {
+                secretListener.onSecretGdz();
+            }
             return;
         }
         double value = parseDisplay();
