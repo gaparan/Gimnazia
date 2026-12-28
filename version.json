@@ -1,6 +1,6 @@
 {
-  "versionCode": 20,
-  "versionName": "2.9",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-2.9.apk",
-  "notes": "Свёрнутое плавающее окно теперь показывается круглым значком с логотипом в правом верхнем углу; нажатие возвращает окно."
+  "versionCode": 21,
+  "versionName": "3.0",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.0.apk",
+  "notes": "Добавлен «Электронный дневник»: вход по логину и паролю, оценки за четверти, расписание уроков и домашние задания."
 }

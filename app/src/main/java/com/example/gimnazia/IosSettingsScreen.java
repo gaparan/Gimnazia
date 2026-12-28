@@ -27,6 +27,8 @@ public class IosSettingsScreen {
 
         void onOpenGpa();
 
+        void onOpenESchools();
+
         void onSync();
 
         void onOpenNotifications();
@@ -160,6 +162,15 @@ public class IosSettingsScreen {
                     @Override
                     public void run() {
                         listener.onOpenGpa();
+                    }
+                });
+        addDivider(study);
+        addRow(study, R.drawable.ic_settings_diary, IOS_ORANGE,
+                "Электронный дневник", null, false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        listener.onOpenESchools();
                     }
                 });
 

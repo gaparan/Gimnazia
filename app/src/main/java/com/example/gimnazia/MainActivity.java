@@ -897,6 +897,11 @@ public class MainActivity extends Activity {
                     }
 
                     @Override
+                    public void onOpenESchools() {
+                        startActivity(new Intent(MainActivity.this, ESchoolsActivity.class));
+                    }
+
+                    @Override
                     public void onSync() {
                         syncNow(true);
                     }
