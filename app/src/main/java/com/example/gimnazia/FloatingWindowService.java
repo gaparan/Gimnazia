@@ -27,6 +27,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -47,6 +48,7 @@ public class FloatingWindowService extends Service {
 
     private FrameLayout rootView;
     private LinearLayout panel;
+    private FrameLayout bubbleView;
     private LinearLayout tabsRow;
     private FrameLayout body;
     private FrameLayout resizeFooter;
@@ -61,7 +63,10 @@ public class FloatingWindowService extends Service {
     private boolean viewAdded;
     private boolean collapsed;
     private int currentTab;
+    private int expandedWidth;
     private int expandedHeight;
+    private int expandedX;
+    private int expandedY;
     private int headerHeight;
     private int footerHeight;
 
@@ -170,7 +175,10 @@ public class FloatingWindowService extends Service {
                 Math.max(dp(8), screenW - width - dp(8)));
         int y = clamp(prefs.getInt("y", dp(64)), dp(8),
                 Math.max(dp(8), screenH - height - dp(8)));
+        expandedWidth = width;
         expandedHeight = height;
+        expandedX = x;
+        expandedY = y;
 
         buildViews();
 
@@ -209,6 +217,34 @@ public class FloatingWindowService extends Service {
                 ThemeManager.board(context), 18f, ThemeManager.hairlineStrong(context), 1f));
         panel.setClipToOutline(true);
         rootView.addView(panel, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        bubbleView = new FrameLayout(context);
+        bubbleView.setVisibility(View.GONE);
+        bubbleView.setClickable(true);
+        bubbleView.setFocusable(true);
+        bubbleView.setContentDescription("Открыть плавающее окно");
+        bubbleView.setClipToOutline(true);
+        bubbleView.setBackground(ThemeManager.roundedStroke(context,
+                getResources().getColor(R.color.ic_launcher_background, getTheme()),
+                28f, ThemeManager.hairlineStrong(context), 1f));
+        ImageView bubbleLogo = new ImageView(context);
+        bubbleLogo.setImageResource(R.drawable.ic_launcher_foreground);
+        bubbleLogo.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        int bubblePad = dp(5);
+        FrameLayout.LayoutParams logoLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT);
+        logoLp.setMargins(bubblePad, bubblePad, bubblePad, bubblePad);
+        bubbleView.addView(bubbleLogo, logoLp);
+        bubbleView.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                expandFromBubble();
+            }
+        });
+        rootView.addView(bubbleView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
@@ -528,44 +564,89 @@ public class FloatingWindowService extends Service {
 
     private void toggleCollapse() {
         if (collapsed) {
-            collapsed = false;
-            tabsRow.setVisibility(View.VISIBLE);
-            body.setVisibility(View.VISIBLE);
-            resizeFooter.setVisibility(View.VISIBLE);
-            DisplayMetrics metrics = getResources().getDisplayMetrics();
-            int minH = Math.min(dp(340),
-                    Math.max(dp(220), metrics.heightPixels - dp(64)));
-            int maxH = Math.max(minH,
-                    metrics.heightPixels - windowParams.y - dp(8));
-            expandedHeight = clamp(expandedHeight, minH, maxH);
-            windowParams.height = expandedHeight;
-            collapseButton.setText("–");
-            collapseButton.setContentDescription("Свернуть окно");
-            if (currentTab == 1 && browserView != null) {
-                browserView.onShown();
-            } else if (currentTab == 2 && gdzView != null) {
-                gdzView.onShown();
-            }
+            expandFromBubble();
         } else {
-            if (currentTab == 0 && calculatorView != null) {
-                hideKeyboard();
-            }
-            if (browserView != null) {
-                browserView.onHidden();
-            }
-            if (gdzView != null) {
-                gdzView.onHidden();
-            }
-            expandedHeight = windowParams.height;
-            collapsed = true;
-            tabsRow.setVisibility(View.GONE);
-            body.setVisibility(View.GONE);
-            resizeFooter.setVisibility(View.GONE);
-            windowParams.height = headerHeight;
-            collapseButton.setText("□");
-            collapseButton.setContentDescription("Развернуть окно");
+            collapseToBubble();
         }
+    }
+
+    private void collapseToBubble() {
+        if (collapsed || windowParams == null || bubbleView == null) {
+            return;
+        }
+        if (currentTab == 0 && calculatorView != null) {
+            hideKeyboard();
+        }
+        if (browserView != null) {
+            browserView.onHidden();
+        }
+        if (gdzView != null) {
+            gdzView.onHidden();
+        }
+        expandedWidth = windowParams.width;
+        expandedHeight = windowParams.height;
+        expandedX = windowParams.x;
+        expandedY = windowParams.y;
+        collapsed = true;
+
+        panel.setVisibility(View.GONE);
+        bubbleView.setVisibility(View.VISIBLE);
+        positionBubbleTopRight();
         updateWindow();
+    }
+
+    private void expandFromBubble() {
+        if (!collapsed || windowParams == null || bubbleView == null) {
+            return;
+        }
+        collapsed = false;
+        bubbleView.setVisibility(View.GONE);
+        panel.setVisibility(View.VISIBLE);
+
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int minW = Math.min(dp(280), Math.max(dp(200), metrics.widthPixels - dp(16)));
+        int maxW = Math.max(minW, metrics.widthPixels - dp(16));
+        int minH = Math.min(dp(340), Math.max(dp(220), metrics.heightPixels - dp(64)));
+        int maxH = Math.max(minH, metrics.heightPixels - dp(48));
+        int width = clamp(expandedWidth, minW, maxW);
+        int height = clamp(expandedHeight, minH, maxH);
+        int maxX = Math.max(dp(8), metrics.widthPixels - width - dp(8));
+        int maxY = Math.max(dp(8), metrics.heightPixels - height - dp(8));
+        int x = clamp(expandedX, dp(8), maxX);
+        int y = clamp(expandedY, dp(8), maxY);
+        windowParams.width = width;
+        windowParams.height = height;
+        windowParams.x = x;
+        windowParams.y = y;
+        expandedWidth = width;
+        expandedHeight = height;
+        expandedX = x;
+        expandedY = y;
+
+        updateWindow();
+        if (currentTab == 1 && browserView != null) {
+            browserView.onShown();
+        } else if (currentTab == 2 && gdzView != null) {
+            gdzView.onShown();
+        }
+    }
+
+    private void positionBubbleTopRight() {
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int size = dp(56);
+        int margin = dp(12);
+        windowParams.width = size;
+        windowParams.height = size;
+        windowParams.x = Math.max(dp(8), metrics.widthPixels - size - margin);
+        windowParams.y = Math.max(dp(8), getStatusBarHeight() + dp(8));
+    }
+
+    private int getStatusBarHeight() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (id > 0) {
+            return getResources().getDimensionPixelSize(id);
+        }
+        return dp(24);
     }
 
     private void closeWindow() {
@@ -597,11 +678,15 @@ public class FloatingWindowService extends Service {
         if (prefs == null || windowParams == null) {
             return;
         }
+        int width = collapsed ? expandedWidth : windowParams.width;
+        int height = collapsed ? expandedHeight : windowParams.height;
+        int x = collapsed ? expandedX : windowParams.x;
+        int y = collapsed ? expandedY : windowParams.y;
         prefs.edit()
-                .putInt("w", windowParams.width)
-                .putInt("h", collapsed ? expandedHeight : windowParams.height)
-                .putInt("x", windowParams.x)
-                .putInt("y", windowParams.y)
+                .putInt("w", width)
+                .putInt("h", height)
+                .putInt("x", x)
+                .putInt("y", y)
                 .apply();
     }
 
@@ -611,22 +696,26 @@ public class FloatingWindowService extends Service {
         if (!viewAdded || windowParams == null || rootView == null) {
             return;
         }
+        if (collapsed) {
+            positionBubbleTopRight();
+            updateWindow();
+            return;
+        }
         DisplayMetrics metrics = getResources().getDisplayMetrics();
         int minW = Math.min(dp(280), Math.max(dp(200), metrics.widthPixels - dp(16)));
         int maxW = Math.max(minW, metrics.widthPixels - dp(16));
+        int minH = Math.min(dp(340), Math.max(dp(220), metrics.heightPixels - dp(64)));
+        int maxH = Math.max(minH, metrics.heightPixels - dp(48));
         windowParams.width = clamp(windowParams.width, minW, maxW);
-        if (!collapsed) {
-            int minH = Math.min(dp(340), Math.max(dp(220), metrics.heightPixels - dp(64)));
-            int maxH = Math.max(minH, metrics.heightPixels - dp(48));
-            windowParams.height = clamp(windowParams.height, minH, maxH);
-            expandedHeight = windowParams.height;
-        } else {
-            windowParams.height = headerHeight;
-        }
+        windowParams.height = clamp(windowParams.height, minH, maxH);
         int maxX = Math.max(dp(8), metrics.widthPixels - windowParams.width - dp(8));
         int maxY = Math.max(dp(8), metrics.heightPixels - windowParams.height - dp(8));
         windowParams.x = clamp(windowParams.x, dp(8), maxX);
         windowParams.y = clamp(windowParams.y, dp(8), maxY);
+        expandedWidth = windowParams.width;
+        expandedHeight = windowParams.height;
+        expandedX = windowParams.x;
+        expandedY = windowParams.y;
         updateWindow();
     }
 
