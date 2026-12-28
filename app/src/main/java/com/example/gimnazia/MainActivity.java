@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
     private TextView btnReset;
     private Updater.UpdateInfo pendingUpdate;
     private boolean waitingForInstallPermission;
+    private boolean pendingFloatingStart;
     private Dialog downloadDialog;
     private Dialog menuDialog;
     private Dialog loginDialog;
@@ -225,6 +226,16 @@ public class MainActivity extends Activity {
             waitingForInstallPermission = false;
             if (pendingUpdate != null && getPackageManager().canRequestPackageInstalls()) {
                 startDownload(pendingUpdate);
+            }
+        }
+        if (pendingFloatingStart) {
+            pendingFloatingStart = false;
+            if (Settings.canDrawOverlays(this)) {
+                startFloatingWindow();
+            } else {
+                Toast.makeText(this,
+                        "Разрешите «Поверх других приложений» для плавающего окна",
+                        Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -901,6 +912,11 @@ public class MainActivity extends Activity {
                     }
 
                     @Override
+                    public void onOpenFloating() {
+                        openFloatingWindow();
+                    }
+
+                    @Override
                     public void onOpenUpdates() {
                         showAboutDialog();
                     }
@@ -1056,6 +1072,45 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         showAddToHomeHelp();
+    }
+
+    private void openFloatingWindow() {
+        if (FloatingWindowService.isActive()) {
+            hideSettings();
+            Toast.makeText(this, "Плавающее окно уже открыто",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            pendingFloatingStart = true;
+            try {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+                Toast.makeText(this,
+                        "Разрешите «Поверх других приложений» и вернитесь в приложение",
+                        Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                pendingFloatingStart = false;
+                Toast.makeText(this,
+                        "Не удалось открыть настройки разрешения",
+                        Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        startFloatingWindow();
+    }
+
+    private void startFloatingWindow() {
+        try {
+            FloatingWindowService.show(this);
+            hideSettings();
+            Toast.makeText(this, "Плавающее окно запущено",
+                    Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Не удалось запустить плавающее окно",
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showAddToHomeHelp() {

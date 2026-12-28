@@ -33,6 +33,8 @@ public class IosSettingsScreen {
 
         void onAddToHome();
 
+        void onOpenFloating();
+
         void onOpenUpdates();
 
         void onOpenTheme();
@@ -186,6 +188,15 @@ public class IosSettingsScreen {
                     @Override
                     public void run() {
                         listener.onAddToHome();
+                    }
+                });
+        addDivider(system);
+        addRow(system, R.drawable.ic_settings_float, IOS_PURPLE,
+                "Плавающее окно", "Калькулятор · браузер", false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        listener.onOpenFloating();
                     }
                 });
         addDivider(system);
