@@ -54,6 +54,7 @@ public class FloatingWindowService extends Service {
     private LinearLayout tabsRow;
     private FrameLayout body;
     private FrameLayout resizeFooter;
+    private TextView headerTitle;
     private TextView collapseButton;
     private TextView tabCalculator;
     private TextView tabBrowser;
@@ -62,6 +63,7 @@ public class FloatingWindowService extends Service {
     private FloatingBrowserView browserView;
     private FloatingGdzView gdzView;
     private VoiceCommandListener voiceListener;
+    private boolean voiceUnavailableToastShown;
 
     private boolean viewAdded;
     private boolean collapsed;
@@ -150,9 +152,20 @@ public class FloatingWindowService extends Service {
                 .setShowWhen(false)
                 .build();
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            int types = 0;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                types |= ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
+            }
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED) {
+                types |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+            }
+            if (types != 0) {
+                startForeground(NOTIFICATION_ID, notification, types);
+            } else {
+                startForeground(NOTIFICATION_ID, notification);
+            }
         } else {
             startForeground(NOTIFICATION_ID, notification);
         }
@@ -304,15 +317,15 @@ public class FloatingWindowService extends Service {
             }
         });
 
-        TextView title = new TextView(context);
-        title.setText("Плавающее окно");
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        title.setIncludeFontPadding(false);
-        title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setTextColor(ThemeManager.textPrimary(context));
-        header.addView(title, new LinearLayout.LayoutParams(
+        headerTitle = new TextView(context);
+        headerTitle.setText("Плавающее окно");
+        headerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        headerTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        headerTitle.setIncludeFontPadding(false);
+        headerTitle.setSingleLine(true);
+        headerTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        headerTitle.setTextColor(ThemeManager.textPrimary(context));
+        header.addView(headerTitle, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         collapseButton = makeHeaderButton(context, "–", 22,
@@ -668,6 +681,22 @@ public class FloatingWindowService extends Service {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
             stopVoiceListening();
+            if (headerTitle != null) {
+                headerTitle.setText("Нет доступа к микрофону");
+            }
+            return;
+        }
+        if (!VoiceCommandListener.isAvailable(this)) {
+            stopVoiceListening();
+            if (headerTitle != null) {
+                headerTitle.setText("Распознавание речи недоступно");
+            }
+            if (!voiceUnavailableToastShown) {
+                voiceUnavailableToastShown = true;
+                Toast.makeText(this,
+                        "На телефоне не найдено распознавание речи",
+                        Toast.LENGTH_LONG).show();
+            }
             return;
         }
         if (voiceListener == null) {
@@ -678,12 +707,19 @@ public class FloatingWindowService extends Service {
                 }
             });
         }
-        voiceListener.start();
+        if (voiceListener.start()) {
+            if (headerTitle != null) {
+                headerTitle.setText("Слушаю: «" + VoiceSettings.getCommand(this) + "»");
+            }
+        }
     }
 
     private void stopVoiceListening() {
         if (voiceListener != null) {
             voiceListener.stop();
+        }
+        if (headerTitle != null) {
+            headerTitle.setText("Плавающее окно");
         }
     }
 

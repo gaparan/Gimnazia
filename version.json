@@ -1,6 +1,6 @@
 {
-  "versionCode": 27,
-  "versionName": "3.6",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.6.apk",
-  "notes": "Голосовая команда для плавающего окна и исправление виджета для одного класса."
+  "versionCode": 28,
+  "versionName": "3.7",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.7.apk",
+  "notes": "Исправлен доступ к микрофону на Android 11-15: foreground-service типа microphone и видимость сервиса распознавания речи."
 }
