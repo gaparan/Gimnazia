@@ -1,6 +1,6 @@
 {
-  "versionCode": 22,
-  "versionName": "3.1",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.1.apk",
-  "notes": "Расписание уроков теперь берётся из электронного дневника: предметы, кабинеты, домашние задания и оценки. Исправлено стандартное расписание 11В."
+  "versionCode": 23,
+  "versionName": "3.2",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.2.apk",
+  "notes": "Исправлено отображение расписания из электронного дневника: теперь на главном экране видны уроки, кабинеты, домашние задания и оценки."
 }

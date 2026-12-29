@@ -47,6 +47,7 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 
 public class MainActivity extends Activity {
 
@@ -354,12 +355,21 @@ public class MainActivity extends Activity {
                 && (isAdmin || ScheduleData.isCustomClass(this, selectedClass));
     }
 
+    private String diaryDateKey() {
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        format.setTimeZone(TimeZone.getTimeZone("Europe/Minsk"));
+        return format.format(viewDate.getTime());
+    }
+
     private boolean diaryApplies() {
         if (diaryDay == null || diaryDay.dateKey == null || diaryRepo == null) {
             return false;
         }
-        String day = currentDayKey();
-        if (day == null || !day.equals(diaryDay.dateKey)) {
+        if (currentDayKey() == null) {
+            return false;
+        }
+        String day = diaryDateKey();
+        if (!day.equals(diaryDay.dateKey)) {
             return false;
         }
         String cls = diaryDay.classNumber;
@@ -371,7 +381,7 @@ public class MainActivity extends Activity {
     }
 
     private void requestDiaryLoad() {
-        String day = currentDayKey();
+        String day = currentDayKey() == null ? null : diaryDateKey();
         String token = diaryRepo == null ? null : diaryRepo.currentToken();
         if (day == null || token == null) {
             diaryDay = null;
