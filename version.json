@@ -1,6 +1,6 @@
 {
-  "versionCode": 24,
-  "versionName": "3.3",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.3.apk",
-  "notes": "Добавлен офлайн-кэш электронного дневника и уведомления о новых оценках и изменениях домашнего задания."
+  "versionCode": 25,
+  "versionName": "3.4",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.4.apk",
+  "notes": "Виджет для одного выбранного класса: текущий урок или перемена, кабинет, оставшееся время, прогресс и следующий урок."
 }
