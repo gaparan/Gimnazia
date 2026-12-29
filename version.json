@@ -1,6 +1,6 @@
 {
-  "versionCode": 21,
-  "versionName": "3.0",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.0.apk",
-  "notes": "Добавлен «Электронный дневник»: вход по логину и паролю, оценки за четверти, расписание уроков и домашние задания."
+  "versionCode": 22,
+  "versionName": "3.1",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.1.apk",
+  "notes": "Расписание уроков теперь берётся из электронного дневника: предметы, кабинеты, домашние задания и оценки. Исправлено стандартное расписание 11В."
 }

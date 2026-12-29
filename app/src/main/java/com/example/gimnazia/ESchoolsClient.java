@@ -99,6 +99,10 @@ final class ESchoolsClient {
         return me;
     }
 
+    String sessionToken() {
+        return authToken;
+    }
+
     void clearSession() {
         authToken = null;
         refreshToken = null;
@@ -268,6 +272,18 @@ final class ESchoolsClient {
     JSONArray getWeeks() throws IOException, ApiException, SessionExpiredException {
         Response r = apiSend("GET", "/api/v1/education/diary/time_activities/week_activities", null);
         return parseArray(r.body);
+    }
+
+    JSONArray getTimetableWhole(String classUuid)
+            throws IOException, ApiException, SessionExpiredException {
+        String path = "/api/v1/education/diary/schools/" + schoolId()
+                + "/classes/" + classUuid + "/timetables/whole";
+        return parseArray(apiSend("GET", path, null).body);
+    }
+
+    JSONArray getPremises() throws IOException, ApiException, SessionExpiredException {
+        String path = "/api/v1/institution/schools/" + schoolId() + "/premises";
+        return parseArray(apiSend("GET", path, null).body);
     }
 
     JSONObject getClasses(String from, String to)

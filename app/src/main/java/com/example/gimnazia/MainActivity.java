@@ -105,6 +105,14 @@ public class MainActivity extends Activity {
     private int secretTapCount;
     private long lastSecretTapAt;
 
+    private ESchoolsScheduleRepository diaryRepo;
+    private ESchoolsScheduleRepository.Day diaryDay;
+    private String diaryLoadedKey;
+    private String diaryLoadingKey;
+    private String diaryFailedKey;
+    private long diaryFailedAt;
+    private int diaryRequestId;
+
     private final RealtimeClient.Listener realtimeListener = new RealtimeClient.Listener() {
         @Override
         public void onRealtimeChange() {
@@ -141,6 +149,7 @@ public class MainActivity extends Activity {
         viewDate = ScheduleData.now();
         isAdmin = SupabaseClient.isAdmin(this);
         selectedClass = sharedPrefs().getString("selected_class", ScheduleData.CLASSES[0]);
+        diaryRepo = new ESchoolsScheduleRepository(this);
 
         applyInsets();
 
@@ -255,6 +264,9 @@ public class MainActivity extends Activity {
         pendingRealtimeSync = false;
         polling = false;
         handler.removeCallbacks(pollRunnable);
+        if (diaryRepo != null) {
+            diaryRepo.shutdown();
+        }
         if (downloadDialog != null && downloadDialog.isShowing()) {
             downloadDialog.dismiss();
         }
@@ -338,7 +350,69 @@ public class MainActivity extends Activity {
     }
 
     private boolean canEditSelectedClass() {
-        return isAdmin || ScheduleData.isCustomClass(this, selectedClass);
+        return !diaryApplies()
+                && (isAdmin || ScheduleData.isCustomClass(this, selectedClass));
+    }
+
+    private boolean diaryApplies() {
+        if (diaryDay == null || diaryDay.dateKey == null || diaryRepo == null) {
+            return false;
+        }
+        String day = currentDayKey();
+        if (day == null || !day.equals(diaryDay.dateKey)) {
+            return false;
+        }
+        String cls = diaryDay.classNumber;
+        if (cls == null || !cls.equalsIgnoreCase(selectedClass)) {
+            return false;
+        }
+        String token = diaryRepo.currentToken();
+        return token != null && (day + "|" + token).equals(diaryLoadedKey);
+    }
+
+    private void requestDiaryLoad() {
+        String day = currentDayKey();
+        String token = diaryRepo == null ? null : diaryRepo.currentToken();
+        if (day == null || token == null) {
+            diaryDay = null;
+            diaryLoadedKey = null;
+            diaryLoadingKey = null;
+            diaryFailedKey = null;
+            diaryRequestId++;
+            return;
+        }
+        final String key = day + "|" + token;
+        if (key.equals(diaryLoadedKey) || key.equals(diaryLoadingKey)) {
+            return;
+        }
+        if (key.equals(diaryFailedKey) && System.currentTimeMillis() - diaryFailedAt < 15000L) {
+            return;
+        }
+        diaryLoadingKey = key;
+        final int requestId = ++diaryRequestId;
+        diaryRepo.load(day, new ESchoolsScheduleRepository.Callback() {
+            @Override
+            public void onResult(ESchoolsScheduleRepository.Day result, boolean sessionExpired) {
+                if (requestId != diaryRequestId) {
+                    return;
+                }
+                diaryLoadingKey = null;
+                if (result != null) {
+                    diaryDay = result;
+                    String resultToken = diaryRepo.currentToken();
+                    diaryLoadedKey = resultToken == null ? key : result.dateKey + "|" + resultToken;
+                    diaryFailedKey = null;
+                } else {
+                    diaryDay = null;
+                    diaryLoadedKey = null;
+                    diaryFailedKey = key;
+                    diaryFailedAt = System.currentTimeMillis();
+                }
+                if (!isFinishing() && !isDestroyed()) {
+                    render();
+                }
+            }
+        });
     }
 
     private void saveSelectedClass() {
@@ -350,6 +424,7 @@ public class MainActivity extends Activity {
         applyMainTheme();
         renderClassBar();
         renderDayHeader();
+        requestDiaryLoad();
         renderHero();
         renderSectionAndList();
         updateActionButtons();
@@ -419,6 +494,10 @@ public class MainActivity extends Activity {
     }
 
     private void renderHero() {
+        if (diaryApplies()) {
+            renderDiaryHero();
+            return;
+        }
         String day = currentDayKey();
         int dow = viewDate.get(Calendar.DAY_OF_WEEK) - 1;
         tvHeroClass.setText(selectedClass);
@@ -503,6 +582,113 @@ public class MainActivity extends Activity {
         ivHeroProgress.setImageLevel(progress * 100);
     }
 
+    private String diaryRoom(String room) {
+        if (room == null || room.isEmpty() || "—".equals(room)) {
+            return "";
+        }
+        return "каб. " + room;
+    }
+
+    private String diaryLeft(int totalMin) {
+        if (totalMin < 60) {
+            return totalMin + " мин";
+        }
+        int h = totalMin / 60;
+        int m = totalMin % 60;
+        return m == 0 ? h + " ч" : h + " ч " + m + " мин";
+    }
+
+    private void renderDiaryHero() {
+        tvHeroClass.setText(selectedClass);
+        List<ESchoolsScheduleRepository.Lesson> lessons = diaryDay.lessons;
+        int dow = viewDate.get(Calendar.DAY_OF_WEEK) - 1;
+        int progress = 0;
+        int statusColor = ThemeManager.textSecondary(this);
+
+        if (sameDay(viewDate, ScheduleData.now())) {
+            if (lessons.isEmpty()) {
+                tvHeroStatus.setText("Свободно");
+                tvHeroStatus.setTextColor(ThemeManager.textMuted(this));
+                tvHeroTitle.setText("Уроков нет");
+                tvHeroMeta.setText("");
+            } else {
+                Calendar now = ScheduleData.now();
+                int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+                ESchoolsScheduleRepository.Lesson current = null;
+                int currentIndex = -1;
+                for (int i = 0; i < lessons.size(); i++) {
+                    ESchoolsScheduleRepository.Lesson l = lessons.get(i);
+                    if (nowMin >= l.startMin && nowMin < l.endMin) {
+                        current = l;
+                        currentIndex = i;
+                        break;
+                    }
+                }
+                ESchoolsScheduleRepository.Lesson first = lessons.get(0);
+                ESchoolsScheduleRepository.Lesson last = lessons.get(lessons.size() - 1);
+                String status;
+                String title;
+                String meta;
+                if (current != null) {
+                    statusColor = ThemeManager.accent(this);
+                    status = "Сейчас · " + (currentIndex + 1) + " урок";
+                    title = current.subject;
+                    String left = diaryLeft(current.endMin - nowMin);
+                    String room = diaryRoom(current.room);
+                    meta = room.isEmpty() ? left : room + " · " + left;
+                    int duration = current.endMin - current.startMin;
+                    if (duration > 0) {
+                        progress = Math.max(0, Math.min(100,
+                                (nowMin - current.startMin) * 100 / duration));
+                    }
+                } else if (nowMin < first.startMin) {
+                    status = "До начала";
+                    title = first.subject;
+                    String room = diaryRoom(first.room);
+                    String left = first.start + " · через " + diaryLeft(first.startMin - nowMin);
+                    meta = room.isEmpty() ? left : room + " · " + left;
+                } else if (nowMin >= last.endMin) {
+                    status = "После уроков";
+                    statusColor = ThemeManager.textSecondary(this);
+                    title = "Уроки закончились";
+                    meta = pluralLessons(lessons.size()) + " · до " + last.end;
+                } else {
+                    status = "Перемена";
+                    title = "Перемена";
+                    meta = "";
+                    for (int i = 0; i < lessons.size() - 1; i++) {
+                        ESchoolsScheduleRepository.Lesson a = lessons.get(i);
+                        ESchoolsScheduleRepository.Lesson b = lessons.get(i + 1);
+                        if (nowMin >= a.endMin && nowMin < b.startMin) {
+                            title = "После " + (i + 1) + "-го урока";
+                            meta = (i + 2) + "-й в " + b.start
+                                    + " · до звонка " + diaryLeft(b.startMin - nowMin);
+                            break;
+                        }
+                    }
+                }
+                tvHeroStatus.setText(status);
+                tvHeroStatus.setTextColor(statusColor);
+                tvHeroTitle.setText(title);
+                tvHeroMeta.setText(meta);
+            }
+        } else {
+            tvHeroStatus.setText(FULL_DAYS[dow]);
+            statusColor = ThemeManager.textSecondary(this);
+            if (lessons.isEmpty()) {
+                tvHeroTitle.setText("Уроков нет");
+                tvHeroMeta.setText("");
+            } else {
+                ESchoolsScheduleRepository.Lesson first = lessons.get(0);
+                ESchoolsScheduleRepository.Lesson last = lessons.get(lessons.size() - 1);
+                tvHeroTitle.setText(pluralLessons(lessons.size()));
+                tvHeroMeta.setText(first.start + "–" + last.end);
+            }
+            tvHeroStatus.setTextColor(statusColor);
+        }
+        ivHeroProgress.setImageLevel(progress * 100);
+    }
+
     private void renderSectionAndList() {
         String day = currentDayKey();
         list.removeAllViews();
@@ -511,6 +697,10 @@ public class MainActivity extends Activity {
             return;
         }
         sectionHeader.setVisibility(View.VISIBLE);
+        if (diaryApplies()) {
+            renderDiaryList();
+            return;
+        }
         List<ScheduleData.Lesson> lessons = ScheduleData.getLessons(this, selectedClass, day);
         tvCount.setText(lessons.isEmpty() ? "0" : pluralLessons(lessons.size()));
         if (lessons.isEmpty()) {
@@ -535,6 +725,14 @@ public class MainActivity extends Activity {
             tvSubject.setText(lesson.subject);
             boolean noRoom = lesson.room == null || lesson.room.isEmpty() || "—".equals(lesson.room);
             tvRoom.setText(noRoom ? "—" : "каб. " + lesson.room);
+            TextView tvMark = row.findViewById(R.id.tv_mark);
+            TextView tvHomework = row.findViewById(R.id.tv_homework);
+            if (tvMark != null) {
+                tvMark.setVisibility(View.GONE);
+            }
+            if (tvHomework != null) {
+                tvHomework.setVisibility(View.GONE);
+            }
 
             boolean isCurrent = i == current;
             row.setActivated(isCurrent);
@@ -573,6 +771,112 @@ public class MainActivity extends Activity {
         }
     }
 
+    private int currentDiaryIndex(List<ESchoolsScheduleRepository.Lesson> lessons) {
+        if (!sameDay(viewDate, ScheduleData.now())) {
+            return -1;
+        }
+        Calendar now = ScheduleData.now();
+        int minutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        for (int i = 0; i < lessons.size(); i++) {
+            ESchoolsScheduleRepository.Lesson l = lessons.get(i);
+            if (minutes >= l.startMin && minutes < l.endMin) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private int diaryLessonProgress(ESchoolsScheduleRepository.Lesson lesson) {
+        Calendar now = ScheduleData.now();
+        int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        if (nowMin <= lesson.startMin) {
+            return 0;
+        }
+        if (nowMin >= lesson.endMin) {
+            return 100;
+        }
+        int duration = lesson.endMin - lesson.startMin;
+        if (duration <= 0) {
+            return 0;
+        }
+        return Math.max(0, Math.min(100, (nowMin - lesson.startMin) * 100 / duration));
+    }
+
+    private void renderDiaryList() {
+        if (diaryDay == null) {
+            tvCount.setText("0");
+            addEmptyCard();
+            return;
+        }
+        List<ESchoolsScheduleRepository.Lesson> lessons = diaryDay.lessons;
+        tvCount.setText(lessons.isEmpty() ? "0" : pluralLessons(lessons.size()));
+        if (lessons.isEmpty()) {
+            addEmptyCard();
+            return;
+        }
+        int current = currentDiaryIndex(lessons);
+        for (int i = 0; i < lessons.size(); i++) {
+            final ESchoolsScheduleRepository.Lesson lesson = lessons.get(i);
+            View row = getLayoutInflater().inflate(R.layout.item_lesson, list, false);
+            TextView tvStart = row.findViewById(R.id.tv_start);
+            TextView tvEnd = row.findViewById(R.id.tv_end);
+            TextView tvSubject = row.findViewById(R.id.tv_subject);
+            TextView tvRoom = row.findViewById(R.id.tv_room);
+            TextView tvNow = row.findViewById(R.id.tv_now);
+            TextView tvMark = row.findViewById(R.id.tv_mark);
+            TextView tvHomework = row.findViewById(R.id.tv_homework);
+            ImageView ivProgress = row.findViewById(R.id.iv_progress);
+
+            tvStart.setText(lesson.start);
+            tvEnd.setText(lesson.end);
+            tvSubject.setText(lesson.subject);
+            String room = diaryRoom(lesson.room);
+            tvRoom.setText(room.isEmpty() ? "—" : room);
+
+            if (lesson.mark == null || lesson.mark.isEmpty()) {
+                tvMark.setVisibility(View.GONE);
+            } else {
+                tvMark.setVisibility(View.VISIBLE);
+                tvMark.setText("ABSENT".equalsIgnoreCase(lesson.markKind)
+                        ? "Пропуск" : "Оценка " + lesson.mark);
+                tvMark.setTextColor(ThemeManager.accent(this));
+            }
+            if (lesson.homework == null || lesson.homework.isEmpty()) {
+                tvHomework.setVisibility(View.GONE);
+            } else {
+                tvHomework.setVisibility(View.VISIBLE);
+                tvHomework.setText("ДЗ: " + lesson.homework);
+                tvHomework.setTextColor(ThemeManager.textSecondary(this));
+            }
+
+            boolean isCurrent = i == current;
+            row.setActivated(isCurrent);
+            row.setBackground(ThemeManager.rowBg(this, isCurrent));
+            row.setForeground(ThemeManager.rowForeground(this));
+            tvStart.setTextColor(ThemeManager.textSecondary(this));
+            tvEnd.setTextColor(ThemeManager.textMuted(this));
+            tvSubject.setTextColor(ThemeManager.textPrimary(this));
+            tvRoom.setTextColor(ThemeManager.textMuted(this));
+            tvNow.setTextColor(ThemeManager.accent(this));
+            ivProgress.setColorFilter(ThemeManager.accent(this));
+            row.setClickable(false);
+            row.setFocusable(false);
+            tvNow.setVisibility(isCurrent ? View.VISIBLE : View.GONE);
+            if (isCurrent) {
+                ivProgress.setVisibility(View.VISIBLE);
+                ivProgress.setImageLevel(diaryLessonProgress(lesson) * 100);
+            } else {
+                ivProgress.setVisibility(View.INVISIBLE);
+                ivProgress.setImageLevel(0);
+            }
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = dp(8);
+            list.addView(row, lp);
+        }
+    }
+
     private void addEmptyCard() {
         TextView tv = new TextView(this);
         tv.setText(canEditSelectedClass()
@@ -588,7 +892,7 @@ public class MainActivity extends Activity {
     private void updateActionButtons() {
         boolean custom = ScheduleData.isCustomClass(this, selectedClass);
         boolean editable = canEditSelectedClass();
-        btnReset.setVisibility(isAdmin && !custom ? View.VISIBLE : View.GONE);
+        btnReset.setVisibility(isAdmin && !custom && !diaryApplies() ? View.VISIBLE : View.GONE);
         btnAdd.setVisibility(editable ? View.VISIBLE : View.GONE);
         if (!editable) {
             btnAdd.setEnabled(false);

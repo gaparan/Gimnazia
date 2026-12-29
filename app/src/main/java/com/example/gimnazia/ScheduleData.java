@@ -158,31 +158,52 @@ public class ScheduleData {
 
     Map<String, List<Lesson>> p11v = new LinkedHashMap<>();
     p11v.put("Пн",
-        Arrays.asList(new Lesson("Биология", "208"), new Lesson("Русский/Ин. язык", "208/304*"),
-            new Lesson("Химия", "211"), new Lesson("Русская литература", "114"),
-            new Lesson("Математика", "115"), new Lesson("История", "207"),
-            new Lesson("Белорусская литература", "114")));
+        Arrays.asList(new Lesson("Иностранный язык", "304\""), new Lesson("Русский язык", "208"),
+            new Lesson("Русская литература", "114"), new Lesson("Математика", "115"),
+            new Lesson("История Беларуси", "207"), new Lesson("Беларуская мова", "114")));
     p11v.put("Вт",
-        Arrays.asList(new Lesson("Математика", "115"), new Lesson("Ин. язык", "220/208"),
+        Arrays.asList(new Lesson("Математика", "115"), new Lesson("Иностранный язык", "220"),
             new Lesson("Физкультура", "—"), new Lesson("Физика", "313"),
-            new Lesson("Биология", "220/208"), new Lesson("Астрономия", "—")));
+            new Lesson("Биология", "208"), new Lesson("Астрономия", "—")));
     p11v.put("Ср",
-        Arrays.asList(new Lesson("Русский язык", "208/114"),
-            new Lesson("Русская литература", "114"), new Lesson("Физика", "114"),
-            new Lesson("Ин. язык", "208/304*"), new Lesson("Химия", "—"),
-            new Lesson("Физкультура", "—"), new Lesson("Классный час", "225")));
+        Arrays.asList(new Lesson("Русский язык", "208"), new Lesson("Русская литература", "114"),
+            new Lesson("Физика", "114"), new Lesson("Иностранный язык", "208"),
+            new Lesson("Химия", "—"), new Lesson("Физкультура", "—"),
+            new Lesson("Обществоведение", "225")));
     p11v.put("Чт",
-        Arrays.asList(new Lesson("Математика", "115"), new Lesson("Русский/Химия", "208/211"),
-            new Lesson("География", "110"), new Lesson("Биология", "219/208"),
-            new Lesson("Информатика", "319/310"), new Lesson("Час здоровья", "—")));
+        Arrays.asList(new Lesson("Математика", "115"), new Lesson("Русский язык", "208"),
+            new Lesson("География", "110"), new Lesson("Биология", "208"),
+            new Lesson("Информатика", "310"), new Lesson("Час здоровья и спорта", "—")));
     p11v.put("Пт",
-        Arrays.asList(new Lesson("Математика", "219"), new Lesson("Биология/Ин. язык", "206/224"),
-            new Lesson("Химия", "304*"), new Lesson("Белорусская литература", "115"),
+        Arrays.asList(new Lesson("Математика", "219"), new Lesson("Иностранный язык", "224"),
+            new Lesson("Химия", "304\""), new Lesson("Беларуская мова", "115"),
             new Lesson("Белорусская литература", "115"),
-            new Lesson("Допризывная подготовка", "303"), new Lesson("История", "—")));
+            new Lesson("Допризывная подготовка", "303"), new Lesson("История Беларуси", "—")));
     data.put("11В", p11v);
 
     return data;
+  }
+
+  private static boolean isLegacy11vMap(Map<String, List<Lesson>> dayMap) {
+    if (dayMap == null) {
+      return false;
+    }
+    List<Lesson> mon = dayMap.get("Пн");
+    return mon != null && !mon.isEmpty()
+        && "Биология".equals(mon.get(0).subject) && "208".equals(mon.get(0).room);
+  }
+
+  private static boolean isLegacy11vJson(JSONObject clsObj) {
+    if (clsObj == null) {
+      return false;
+    }
+    JSONArray mon = clsObj.optJSONArray("Пн");
+    if (mon == null || mon.length() == 0) {
+      return false;
+    }
+    JSONObject first = mon.optJSONObject(0);
+    return first != null && "Биология".equals(first.optString("s", ""))
+        && "208".equals(first.optString("r", ""));
   }
 
   private static synchronized void ensureLoaded(Context context) {
@@ -224,6 +245,10 @@ public class ScheduleData {
     }
     DATA.clear();
     DATA.putAll(parsedOk ? parsed : defaults);
+    boolean migrated11v = parsedOk && isLegacy11vMap(DATA.get("11В"));
+    if (migrated11v) {
+      DATA.put("11В", defaults.get("11В"));
+    }
 
     CUSTOM.clear();
     HIDDEN.clear();
@@ -270,6 +295,9 @@ public class ScheduleData {
     } catch (Exception ignored) {
     }
     loaded = true;
+    if (migrated11v) {
+      persist(context);
+    }
   }
 
   private static synchronized JSONObject buildJson() {
@@ -519,6 +547,12 @@ public class ScheduleData {
           list.add(new Lesson(subject, o.optString("r", "—")));
         }
         dayMap.put(day, list);
+      }
+      if ("11В".equals(cls) && isLegacy11vJson(clsObj)) {
+        dayMap = new LinkedHashMap<>();
+        for (String day : DAYS) {
+          dayMap.put(day, new ArrayList<>(defaultDays.get(day)));
+        }
       }
       parsed.put(cls, dayMap);
     }
