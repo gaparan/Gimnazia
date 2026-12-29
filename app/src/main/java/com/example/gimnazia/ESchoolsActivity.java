@@ -147,6 +147,7 @@ public class ESchoolsActivity extends Activity {
 
         client = new ESchoolsClient(this);
         if (client.hasSession()) {
+            DiarySyncScheduler.schedule(this);
             me = client.cachedMe();
             startInitialLoad(false);
         } else {
@@ -373,6 +374,7 @@ public class ESchoolsActivity extends Activity {
                             setLoginBusy(false);
                             etPassword.setText("");
                             me = profile;
+                            DiarySyncScheduler.schedule(ESchoolsActivity.this);
                             showDiary();
                             startInitialLoad(false);
                         }
@@ -401,6 +403,8 @@ public class ESchoolsActivity extends Activity {
 
     private void sessionExpired() {
         client.clearSession();
+        DiaryCache.clear(this);
+        DiarySyncScheduler.cancel(this);
         resetAllState();
         showLogin("Сессия истекла. Войдите снова.");
     }
@@ -430,6 +434,8 @@ public class ESchoolsActivity extends Activity {
     private void logout() {
         hideKeyboard();
         client.clearSession();
+        DiaryCache.clear(this);
+        DiarySyncScheduler.cancel(this);
         resetAllState();
         etPassword.setText("");
         showLogin("");

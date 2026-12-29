@@ -10,6 +10,7 @@ import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -106,12 +107,18 @@ final class ESchoolsScheduleRepository {
         executor.execute(new Runnable() {
             @Override
             public void run() {
+                Day cached = DiaryCache.loadDay(appContext, dateKey);
+                if (cached != null) {
+                    post(cached, false, callback);
+                }
                 Day result = null;
                 boolean expired = false;
                 try {
                     ESchoolsClient client = new ESchoolsClient(appContext);
                     if (!client.hasSession()) {
-                        post(null, false, callback);
+                        if (cached == null) {
+                            post(null, false, callback);
+                        }
                         return;
                     }
                     String current = client.sessionToken();
@@ -132,6 +139,7 @@ final class ESchoolsScheduleRepository {
                         result = buildDay(dateKey, week, lessonsByWeek.get(week.uuid));
                     }
                     token = client.sessionToken();
+                    DiaryCache.saveDay(appContext, result);
                 } catch (ESchoolsClient.SessionExpiredException e) {
                     expired = true;
                     try {
@@ -140,13 +148,73 @@ final class ESchoolsScheduleRepository {
                     }
                     resetCaches();
                     token = null;
+                    DiaryCache.clear(appContext);
+                    DiarySyncScheduler.cancel(appContext);
                     result = null;
                 } catch (Exception e) {
+                    if (cached != null) {
+                        return;
+                    }
                     result = null;
                 }
                 post(result, expired, callback);
             }
         });
+    }
+
+    List<Day> loadWeekSync(String dateKey) {
+        try {
+            ESchoolsClient client = new ESchoolsClient(appContext);
+            if (!client.hasSession()) {
+                return null;
+            }
+            String current = client.sessionToken();
+            if (current == null) {
+                return null;
+            }
+            if (!current.equals(token)) {
+                resetCaches();
+                token = current;
+            }
+            ensureBase(client);
+            Week week = findWeek(dateKey);
+            if (week == null) {
+                return null;
+            }
+            ensureClass(client, week);
+            if (!lessonsByWeek.containsKey(week.uuid)) {
+                lessonsByWeek.put(week.uuid, client.getLessons(classUuid, week.uuid));
+            }
+            JSONArray lessons = lessonsByWeek.get(week.uuid);
+            List<Day> days = new ArrayList<>();
+            Calendar calendar = Calendar.getInstance(TZ, new Locale("ru"));
+            calendar.setTimeInMillis(week.startTs);
+            String endKey = formatTs(week.endTs, "yyyy-MM-dd");
+            for (int i = 0; i < 7; i++) {
+                String key = formatTs(calendar.getTimeInMillis(), "yyyy-MM-dd");
+                if (key.compareTo(endKey) > 0) {
+                    break;
+                }
+                Day day = buildDay(key, week, lessons);
+                days.add(day);
+                DiaryCache.saveDay(appContext, day);
+                calendar.add(Calendar.DAY_OF_MONTH, 1);
+            }
+            token = client.sessionToken();
+            return days;
+        } catch (ESchoolsClient.SessionExpiredException e) {
+            try {
+                new ESchoolsClient(appContext).clearSession();
+            } catch (Exception ignored) {
+            }
+            resetCaches();
+            token = null;
+            DiaryCache.clear(appContext);
+            DiarySyncScheduler.cancel(appContext);
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     void shutdown() {

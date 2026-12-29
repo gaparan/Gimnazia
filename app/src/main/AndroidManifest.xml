@@ -58,6 +58,11 @@
                 android:value="floating calculator and browser window" />
         </service>
 
+        <service
+            android:name=".DiarySyncJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".BroadcastBootReceiver"
             android:exported="true">

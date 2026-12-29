@@ -13,6 +13,7 @@ public class BroadcastBootReceiver extends BroadcastReceiver {
         }
         try {
             BroadcastService.start(context);
+            DiarySyncScheduler.schedule(context);
         } catch (Exception ignored) {
         }
     }

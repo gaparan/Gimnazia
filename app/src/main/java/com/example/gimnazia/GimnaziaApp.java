@@ -9,5 +9,7 @@ public class GimnaziaApp extends Application {
         super.onCreate();
         ThemeManager.init(this);
         BroadcastService.createChannels(this);
+        DiarySyncNotifier.createChannel(this);
+        DiarySyncScheduler.schedule(this);
     }
 }
