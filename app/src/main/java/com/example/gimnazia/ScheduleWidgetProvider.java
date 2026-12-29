@@ -177,9 +177,12 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
 
         List<String> visibleClasses = ScheduleData.getVisibleClasses(context);
         if (visibleClasses.size() == 1) {
-            updateSingleWidget(context, manager, widgetId, widthDp, heightDp,
-                    visibleClasses.get(0));
-            return;
+            try {
+                updateSingleWidget(context, manager, widgetId, widthDp, heightDp,
+                        visibleClasses.get(0));
+                return;
+            } catch (Throwable ignored) {
+            }
         }
 
         Calendar now = ScheduleData.now();
@@ -334,7 +337,7 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         rv.setTextColor(R.id.tv_next, secondary);
         rv.setInt(R.id.widget_divider, "setBackgroundColor", ThemeManager.hairline(context));
 
-        float subjectSize = widthDp < 205 ? 17f : 20f;
+        float subjectSize = widthDp < 205 ? 15f : 17f;
         rv.setTextViewTextSize(R.id.tv_now_subject, TypedValue.COMPLEX_UNIT_SP, subjectSize);
 
         boolean hasRemaining = state.remaining != null && !state.remaining.isEmpty();

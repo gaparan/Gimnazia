@@ -16,7 +16,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:padding="10dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -40,7 +40,7 @@
                     android:ellipsize="end"
                     android:text="Понедельник"
                     android:textColor="#F4F0E7"
-                    android:textSize="17sp" />
+                    android:textSize="15sp" />
 
                 <TextView
                     android:id="@+id/tv_date"
@@ -64,27 +64,27 @@
                 android:maxLines="1"
                 android:text="14:35"
                 android:textColor="#F4F0E7"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
         </LinearLayout>
 
         <View
             android:id="@+id/widget_divider"
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="4dp"
             android:background="#26F1EDE3" />
 
         <TextView
             android:id="@+id/tv_now_label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="СЕЙЧАС ИДЁТ"
             android:textColor="#FF6A35"
-            android:textSize="10sp" />
+            android:textSize="9sp" />
 
         <TextView
             android:id="@+id/tv_now_subject"
@@ -97,7 +97,7 @@
             android:maxLines="1"
             android:text="Информатика · кабинет 311"
             android:textColor="#F4F0E7"
-            android:textSize="20sp" />
+            android:textSize="18sp" />
 
         <TextView
             android:id="@+id/tv_remaining"
@@ -109,13 +109,13 @@
             android:ellipsize="end"
             android:text="До конца урока осталось 5 минут"
             android:textColor="#C4BCAD"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
 
         <ImageView
             android:id="@+id/pb_single"
             android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:layout_marginTop="5dp"
+            android:layout_height="5dp"
+            android:layout_marginTop="4dp"
             android:background="@drawable/widget_progress_track"
             android:contentDescription="@null"
             android:scaleType="fitXY"
@@ -125,12 +125,12 @@
             android:id="@+id/tv_next"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
+            android:layout_marginTop="5dp"
             android:ellipsize="end"
             android:includeFontPadding="false"
             android:maxLines="2"
             android:text="Следующий урок: Информатика · кабинет 311"
             android:textColor="#C4BCAD"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 </FrameLayout>

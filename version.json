@@ -1,6 +1,6 @@
 {
-  "versionCode": 25,
-  "versionName": "3.4",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.4.apk",
-  "notes": "Виджет для одного выбранного класса: текущий урок или перемена, кабинет, оставшееся время, прогресс и следующий урок."
+  "versionCode": 26,
+  "versionName": "3.5",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.5.apk",
+  "notes": "Исправлено добавление виджета: возвращён компактный размер 4×2 и добавлен безопасный откат."
 }
