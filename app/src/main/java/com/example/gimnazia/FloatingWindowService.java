@@ -5,10 +5,12 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -59,6 +61,7 @@ public class FloatingWindowService extends Service {
     private FloatingCalculatorView calculatorView;
     private FloatingBrowserView browserView;
     private FloatingGdzView gdzView;
+    private VoiceCommandListener voiceListener;
 
     private boolean viewAdded;
     private boolean collapsed;
@@ -198,6 +201,7 @@ public class FloatingWindowService extends Service {
             windowManager.addView(rootView, windowParams);
             viewAdded = true;
             active = true;
+            startVoiceListening();
         } catch (Exception e) {
             Toast.makeText(this, "Не удалось открыть плавающее окно",
                     Toast.LENGTH_SHORT).show();
@@ -588,6 +592,7 @@ public class FloatingWindowService extends Service {
         expandedX = windowParams.x;
         expandedY = windowParams.y;
         collapsed = true;
+        stopVoiceListening();
 
         panel.setVisibility(View.GONE);
         bubbleView.setVisibility(View.VISIBLE);
@@ -624,6 +629,7 @@ public class FloatingWindowService extends Service {
         expandedY = y;
 
         updateWindow();
+        startVoiceListening();
         if (currentTab == 1 && browserView != null) {
             browserView.onShown();
         } else if (currentTab == 2 && gdzView != null) {
@@ -650,8 +656,35 @@ public class FloatingWindowService extends Service {
     }
 
     private void closeWindow() {
+        stopVoiceListening();
         saveState();
         stopSelf();
+    }
+
+    private void startVoiceListening() {
+        if (collapsed || !viewAdded || rootView == null) {
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            stopVoiceListening();
+            return;
+        }
+        if (voiceListener == null) {
+            voiceListener = new VoiceCommandListener(this, new Runnable() {
+                @Override
+                public void run() {
+                    collapseToBubble();
+                }
+            });
+        }
+        voiceListener.start();
+    }
+
+    private void stopVoiceListening() {
+        if (voiceListener != null) {
+            voiceListener.stop();
+        }
     }
 
     private void hideKeyboard() {
@@ -721,6 +754,10 @@ public class FloatingWindowService extends Service {
 
     @Override
     public void onDestroy() {
+        stopVoiceListening();
+        if (voiceListener != null) {
+            voiceListener = null;
+        }
         saveState();
         if (browserView != null) {
             browserView.destroyView();
@@ -744,6 +781,7 @@ public class FloatingWindowService extends Service {
     }
 
     private void cleanup() {
+        stopVoiceListening();
         if (browserView != null) {
             browserView.destroyView();
             browserView = null;

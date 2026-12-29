@@ -1,6 +1,6 @@
 {
-  "versionCode": 26,
-  "versionName": "3.5",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.5.apk",
-  "notes": "Исправлено добавление виджета: возвращён компактный размер 4×2 и добавлен безопасный откат."
+  "versionCode": 27,
+  "versionName": "3.6",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.6.apk",
+  "notes": "Голосовая команда для плавающего окна и исправление виджета для одного класса."
 }

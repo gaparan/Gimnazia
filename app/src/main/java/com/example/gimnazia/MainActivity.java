@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private static final String PREFS_SHARED = "gimnazia_shared";
     private static final long SYNC_INTERVAL = 120_000L;
     private static final int REQUEST_NOTIFICATIONS = 4100;
+    private static final int REQUEST_RECORD_AUDIO = 4101;
 
     private final SimpleDateFormat dateFmt = new SimpleDateFormat("dd.MM.yyyy", new Locale("ru"));
     private final SimpleDateFormat shortDateFmt = new SimpleDateFormat("dd.MM", new Locale("ru"));
@@ -241,11 +242,29 @@ public class MainActivity extends Activity {
         if (pendingFloatingStart) {
             pendingFloatingStart = false;
             if (Settings.canDrawOverlays(this)) {
-                startFloatingWindow();
+                openFloatingWindow();
             } else {
                 Toast.makeText(this,
                         "Разрешите «Поверх других приложений» для плавающего окна",
                         Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_RECORD_AUDIO) {
+            boolean granted = grantResults != null && grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted) {
+                openFloatingWindow();
+            } else {
+                Toast.makeText(this,
+                        "Без микрофона голосовая команда работать не будет",
+                        Toast.LENGTH_LONG).show();
+                startFloatingWindow();
             }
         }
     }
@@ -1415,6 +1434,12 @@ public class MainActivity extends Activity {
                         "Не удалось открыть настройки разрешения",
                         Toast.LENGTH_LONG).show();
             }
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},
+                    REQUEST_RECORD_AUDIO);
             return;
         }
         startFloatingWindow();

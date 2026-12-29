@@ -1,20 +1,25 @@
 package com.example.gimnazia;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 public class IosSettingsScreen {
 
@@ -211,6 +216,16 @@ public class IosSettingsScreen {
                     }
                 });
         addDivider(system);
+        addRow(system, R.drawable.ic_settings_mic, IOS_TEAL,
+                "Голосовая команда",
+                "«" + VoiceSettings.getCommand(activity) + "»", false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        showVoiceCommandDialog();
+                    }
+                });
+        addDivider(system);
         addRow(system, R.drawable.ic_settings_update, IOS_ORANGE,
                 "Обновления", versionShort, false,
                 new Runnable() {
@@ -287,6 +302,42 @@ public class IosSettingsScreen {
         sections.addView(footer, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    private void showVoiceCommandDialog() {
+        final EditText input = new EditText(activity);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setSelectAllOnFocus(true);
+        input.setText(VoiceSettings.getCommand(activity));
+        input.setHint("сверни");
+        input.setTextSize(18);
+        input.setTextColor(ThemeManager.textPrimary(activity));
+        input.setHintTextColor(ThemeManager.textMuted(activity));
+
+        FrameLayout box = new FrameLayout(activity);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(input, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT));
+
+        new AlertDialog.Builder(activity)
+                .setTitle("Голосовая команда")
+                .setMessage("Фраза, после которой плавающее окно свернётся. "
+                        + "По умолчанию: «сверни».")
+                .setView(box)
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Сохранить", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        String saved = VoiceSettings.setCommand(activity,
+                                input.getText().toString());
+                        Toast.makeText(activity, "Команда: «" + saved + "»",
+                                Toast.LENGTH_SHORT).show();
+                        render();
+                    }
+                })
+                .show();
     }
 
     private LinearLayout addSection(String header) {
