@@ -217,12 +217,22 @@ public class IosSettingsScreen {
                 });
         addDivider(system);
         addRow(system, R.drawable.ic_settings_mic, IOS_TEAL,
-                "Голосовая команда",
-                "«" + VoiceSettings.getCommand(activity) + "»", false,
+                "Команда «свернуть»",
+                "«" + VoiceSettings.getCollapseCommand(activity) + "»", false,
                 new Runnable() {
                     @Override
                     public void run() {
-                        showVoiceCommandDialog();
+                        showVoiceCommandDialog(false);
+                    }
+                });
+        addDivider(system);
+        addRow(system, R.drawable.ic_settings_mic, IOS_TEAL,
+                "Команда «закрыть»",
+                "«" + VoiceSettings.getCloseCommand(activity) + "»", false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        showVoiceCommandDialog(true);
                     }
                 });
         addDivider(system);
@@ -304,13 +314,16 @@ public class IosSettingsScreen {
                 LinearLayout.LayoutParams.WRAP_CONTENT));
     }
 
-    private void showVoiceCommandDialog() {
+    private void showVoiceCommandDialog(final boolean closeCommand) {
         final EditText input = new EditText(activity);
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT);
         input.setSelectAllOnFocus(true);
-        input.setText(VoiceSettings.getCommand(activity));
-        input.setHint("сверни");
+        input.setText(closeCommand
+                ? VoiceSettings.getCloseCommand(activity)
+                : VoiceSettings.getCollapseCommand(activity));
+        input.setHint(closeCommand
+                ? VoiceSettings.DEFAULT_CLOSE : VoiceSettings.DEFAULT_COLLAPSE);
         input.setTextSize(18);
         input.setTextColor(ThemeManager.textPrimary(activity));
         input.setHintTextColor(ThemeManager.textMuted(activity));
@@ -321,17 +334,43 @@ public class IosSettingsScreen {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT));
 
+        String title = closeCommand ? "Команда «закрыть»" : "Команда «свернуть»";
+        String message = closeCommand
+                ? "Фраза, после которой плавающее окно закроется полностью. "
+                + "По умолчанию: «" + VoiceSettings.DEFAULT_CLOSE + "»."
+                : "Фраза, после которой плавающее окно свернётся в пузырь. "
+                + "По умолчанию: «" + VoiceSettings.DEFAULT_COLLAPSE + "».";
         new AlertDialog.Builder(activity)
-                .setTitle("Голосовая команда")
-                .setMessage("Фраза, после которой плавающее окно свернётся. "
-                        + "По умолчанию: «сверни».")
+                .setTitle(title)
+                .setMessage(message)
                 .setView(box)
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Сохранить", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        String saved = VoiceSettings.setCommand(activity,
-                                input.getText().toString());
+                        String raw = input.getText().toString();
+                        String candidate = VoiceSettings.normalize(raw);
+                        if (candidate.isEmpty()) {
+                            candidate = closeCommand
+                                    ? VoiceSettings.DEFAULT_CLOSE
+                                    : VoiceSettings.DEFAULT_COLLAPSE;
+                        }
+                        if (candidate.length() > VoiceSettings.maxLength()) {
+                            candidate = candidate.substring(0,
+                                    VoiceSettings.maxLength()).trim();
+                        }
+                        String other = closeCommand
+                                ? VoiceSettings.getCollapseCommand(activity)
+                                : VoiceSettings.getCloseCommand(activity);
+                        if (candidate.equals(other)) {
+                            Toast.makeText(activity,
+                                    "Эта фраза уже используется для другой команды",
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        String saved = closeCommand
+                                ? VoiceSettings.setCloseCommand(activity, raw)
+                                : VoiceSettings.setCollapseCommand(activity, raw);
                         Toast.makeText(activity, "Команда: «" + saved + "»",
                                 Toast.LENGTH_SHORT).show();
                         render();

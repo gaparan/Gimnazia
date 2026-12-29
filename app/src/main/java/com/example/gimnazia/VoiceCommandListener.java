@@ -15,12 +15,14 @@ import java.util.ArrayList;
 
 final class VoiceCommandListener implements RecognitionListener {
 
-    private static final long RESTART_DELAY_MS = 450L;
-    private static final long ERROR_DELAY_MS = 900L;
-    private static final long BUSY_DELAY_MS = 1400L;
+    private static final long RESTART_DELAY_MS = 400L;
+    private static final long ERROR_DELAY_MS = 850L;
+    private static final long BUSY_DELAY_MS = 1200L;
+    private static final long CREATE_DELAY_MS = 160L;
 
     private final Context context;
-    private final Runnable onCommand;
+    private final Runnable onCollapse;
+    private final Runnable onClose;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private SpeechRecognizer recognizer;
@@ -29,9 +31,10 @@ final class VoiceCommandListener implements RecognitionListener {
     private boolean onDevice;
     private boolean permissionToastShown;
 
-    VoiceCommandListener(Context context, Runnable onCommand) {
+    VoiceCommandListener(Context context, Runnable onCollapse, Runnable onClose) {
         this.context = context.getApplicationContext();
-        this.onCommand = onCommand;
+        this.onCollapse = onCollapse;
+        this.onClose = onClose;
     }
 
     static boolean isAvailable(Context context) {
@@ -58,6 +61,16 @@ final class VoiceCommandListener implements RecognitionListener {
         active = false;
         busy = false;
         handler.removeCallbacksAndMessages(null);
+        if (recognizer != null) {
+            try {
+                recognizer.cancel();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    void release() {
+        stop();
         destroyRecognizer();
     }
 
@@ -77,6 +90,7 @@ final class VoiceCommandListener implements RecognitionListener {
             return;
         }
         try {
+            boolean created = false;
             if (recognizer == null) {
                 if (SpeechRecognizer.isRecognitionAvailable(context)) {
                     onDevice = false;
@@ -94,8 +108,9 @@ final class VoiceCommandListener implements RecognitionListener {
                     return;
                 }
                 recognizer.setRecognitionListener(this);
+                created = true;
             }
-            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            final Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU");
@@ -110,9 +125,32 @@ final class VoiceCommandListener implements RecognitionListener {
                     RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,
                     650L);
             busy = true;
+            if (created) {
+                handler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        beginListening(intent);
+                    }
+                }, CREATE_DELAY_MS);
+            } else {
+                beginListening(intent);
+            }
+        } catch (Exception e) {
+            busy = false;
+            scheduleRestart(ERROR_DELAY_MS);
+        }
+    }
+
+    private void beginListening(Intent intent) {
+        if (!active || recognizer == null) {
+            busy = false;
+            return;
+        }
+        try {
             recognizer.startListening(intent);
         } catch (Exception e) {
             busy = false;
+            destroyRecognizer();
             scheduleRestart(ERROR_DELAY_MS);
         }
     }
@@ -139,16 +177,27 @@ final class VoiceCommandListener implements RecognitionListener {
         if (results == null) {
             return;
         }
-        String command = VoiceSettings.getCommand(context);
+        String closeCommand = VoiceSettings.getCloseCommand(context);
         for (String result : results) {
-            if (VoiceSettings.matches(result, command)) {
-                active = false;
-                busy = false;
-                handler.removeCallbacksAndMessages(null);
-                onCommand.run();
+            if (VoiceSettings.matches(result, closeCommand)) {
+                finish(onClose);
                 return;
             }
         }
+        String collapseCommand = VoiceSettings.getCollapseCommand(context);
+        for (String result : results) {
+            if (VoiceSettings.matches(result, collapseCommand)) {
+                finish(onCollapse);
+                return;
+            }
+        }
+    }
+
+    private void finish(Runnable action) {
+        active = false;
+        busy = false;
+        handler.removeCallbacksAndMessages(null);
+        action.run();
     }
 
     @Override
@@ -196,9 +245,11 @@ final class VoiceCommandListener implements RecognitionListener {
                 || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT)) {
             destroyRecognizer();
             onDevice = true;
-            busy = false;
-            scheduleRestart(RESTART_DELAY_MS);
+            scheduleRestart(300L);
             return;
+        }
+        if (error == SpeechRecognizer.ERROR_CLIENT) {
+            destroyRecognizer();
         }
         long delay = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
                 ? BUSY_DELAY_MS : ERROR_DELAY_MS;

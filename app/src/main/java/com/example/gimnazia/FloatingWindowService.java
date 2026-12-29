@@ -705,11 +705,18 @@ public class FloatingWindowService extends Service {
                 public void run() {
                     collapseToBubble();
                 }
+            }, new Runnable() {
+                @Override
+                public void run() {
+                    closeWindow();
+                }
             });
         }
         if (voiceListener.start()) {
             if (headerTitle != null) {
-                headerTitle.setText("Слушаю: «" + VoiceSettings.getCommand(this) + "»");
+                headerTitle.setText("Слушаю: «"
+                        + VoiceSettings.getCollapseCommand(this) + "» / «"
+                        + VoiceSettings.getCloseCommand(this) + "»");
             }
         }
     }
@@ -790,8 +797,8 @@ public class FloatingWindowService extends Service {
 
     @Override
     public void onDestroy() {
-        stopVoiceListening();
         if (voiceListener != null) {
+            voiceListener.release();
             voiceListener = null;
         }
         saveState();

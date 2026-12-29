@@ -1,6 +1,6 @@
 {
-  "versionCode": 28,
-  "versionName": "3.7",
-  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.7.apk",
-  "notes": "Исправлен доступ к микрофону на Android 11-15: foreground-service типа microphone и видимость сервиса распознавания речи."
+  "versionCode": 29,
+  "versionName": "3.8",
+  "apkUrl": "https://raw.githubusercontent.com/gaparan/Gimnazia/main/app-debug-3.8.apk",
+  "notes": "Добавлена голосовая команда «закрой» и повышена надёжность распознавания."
 }
